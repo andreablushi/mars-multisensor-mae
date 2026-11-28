@@ -52,6 +52,8 @@ def train(
     pooling: Pooling,
     temperature: float,
     checkpoints: str,
+    activation_checkpointing: bool,
+    compiled: bool,
     seed: int,
     device: torch.device,
     run: Run,
@@ -81,6 +83,9 @@ def train(
         pooling: What MIM aligns of each instrument, its GAP or its CLS.
         temperature: What MIM divides every cosine by.
         checkpoints: Where checkpoints are written, relative to the repository.
+        activation_checkpointing: Whether the encoders and decoders recompute their
+            blocks in the backward pass instead of keeping the activations.
+        compiled: Whether the training steps run the model compiled.
         seed: What fixes the masks, the order and the validation cuts.
         device: Where the model runs.
         run: The tracked run every metric is logged to.
@@ -88,7 +93,15 @@ def train(
 
     Returns:
         last: The checkpoint the run ended on.
+
+    Raises:
+        ValueError: When the model is compiled with its activations checkpointed.
     """
+    if compiled and activation_checkpointing:
+        raise ValueError("a compiled model needs activation_checkpointing off")
+    for part in (*model.encoders.values(), *model.decoders.values()):
+        part.checkpointed = activation_checkpointing
+    stepped = torch.compile(model, dynamic=True) if compiled else model
     training, validation = (
         tile_loader(
             build,
@@ -119,7 +132,7 @@ def train(
             batch, identities = next(batches)
             optimizer.zero_grad()
             terms = batch_step(
-                model,
+                stepped,
                 batch,
                 mask_ratio,
                 aligned,

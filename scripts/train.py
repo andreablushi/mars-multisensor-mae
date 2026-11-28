@@ -90,6 +90,8 @@ def run_training(
         Pooling(config.training.contrastive.pooling),
         config.training.contrastive.temperature,
         config.training.checkpoints,
+        config.training.activation_checkpointing,
+        config.training.compile,
         config.dataset.seed,
         device,
         run,

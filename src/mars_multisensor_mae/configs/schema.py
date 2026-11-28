@@ -107,6 +107,9 @@ class TrainingConfig:
         acquisition_in_encoders: Whether the encoders read them too, when the
             decoders do.
         checkpoints: Where checkpoints are written, relative to the repository.
+        activation_checkpointing: Whether the encoders and decoders recompute their
+            blocks in the backward pass instead of keeping the activations.
+        compile: Whether the training steps run the model compiled.
     """
 
     num_epochs: int
@@ -121,6 +124,8 @@ class TrainingConfig:
     acquisition: bool
     acquisition_in_encoders: bool
     checkpoints: str
+    activation_checkpointing: bool = True
+    compile: bool = False
 
 
 @dataclass
