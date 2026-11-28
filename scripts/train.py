@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from dataclasses import asdict
 
-from dhub.store import published_dataset_build
-from dhub.submit import requested_read_workers, run_stage
+from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
 from evaluate import run_evaluation
 from torch.utils.data import random_split
-from utils.model import built_pretrained_model
+from utils.models import built_pretrained_model
 
 from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.configs.load import load_config, named_generator
@@ -21,6 +21,13 @@ from mars_multisensor_mae.logs.tracker import (
     start_logging,
 )
 from mars_multisensor_mae.training.train import train
+
+if "SLURM_JOB_ID" in os.environ:
+    from leonardo.store import published_dataset_build
+    from leonardo.submit import requested_read_workers
+else:
+    from dhub.store import published_dataset_build
+    from dhub.submit import requested_read_workers
 
 log = console_logger(__name__)
 
@@ -83,6 +90,8 @@ def run_training(
         Pooling(config.training.contrastive.pooling),
         config.training.contrastive.temperature,
         config.training.checkpoints,
+        config.training.activation_checkpointing,
+        config.training.compile,
         config.dataset.seed,
         device,
         run,

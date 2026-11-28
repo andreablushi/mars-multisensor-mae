@@ -6,6 +6,7 @@ import gc
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import partial
+from pathlib import PurePosixPath
 
 import numpy as np
 import torch
@@ -17,7 +18,7 @@ from torch.utils.data import DataLoader
 
 from mars_multisensor_mae.architecture.models.tokens import Tokens
 from mars_multisensor_mae.configs.load import named_generator
-from mars_multisensor_mae.configs.paths import ready_array_path
+from mars_multisensor_mae.configs.paths import ready_tile_path
 from mars_multisensor_mae.dataset.models.observation import Window
 from mars_multisensor_mae.dataset.models.patch import (
     InstrumentPatches,
@@ -72,28 +73,24 @@ def read_cached_tile(
             in memory alone.
 
     Returns:
-        sample: Each instrument's patches as stored, read lazily off the cache.
+        sample: Each instrument's patches as stored, read off the cache.
     """
+    rows = build.read_observation_metadata()[identity]
     paths = {
-        name: {
-            key: build.root
-            / ready_array_path(
-                identity,
-                name,
-                (
-                    sorted(size.items()),
-                    build.acquisition[name],
-                    build.sharad_atmosphere_cropping
-                    and name == sharad.LAYOUT.instrument,
-                ),
-                key,
-            )
-            for key in InstrumentPatches._fields
-        }
+        name: build.root
+        / ready_tile_path(
+            identity,
+            name,
+            (
+                sorted(size.items()),
+                build.acquisition[name],
+                build.sharad_atmosphere_cropping and name == sharad.LAYOUT.instrument,
+            ),
+            PurePosixPath(rows[name][0].path).parts[0],
+        )
         for name, size in layout.sizes.items()
     }
-    rows = build.read_observation_metadata()[identity]
-    if not all(path.is_file() for held in paths.values() for path in held.values()):
+    if not all(path.is_file() for path in paths.values()):
         cut = {
             name: InstrumentPatches.stacked(
                 patches,
@@ -107,17 +104,14 @@ def read_cached_tile(
         if not cache:
             return TileSample(cut)
         for name, held in cut.items():
-            for key, array in held._asdict().items():
-                if key == "measured":
-                    array = np.packbits(array, axis=-1)
-                with (
-                    atomic_path(paths[name][key]) as written,
-                    written.open("wb") as file,
-                ):
-                    np.save(file, array)
+            arrays = held._asdict()
+            arrays["measured"] = np.packbits(arrays["measured"], axis=-1)
+            with atomic_path(paths[name]) as written, written.open("wb") as file:
+                np.savez(file, **arrays)
     loaded = {}
-    for name, held in paths.items():
-        arrays = {key: np.load(path, mmap_mode="c") for key, path in held.items()}
+    for name, path in paths.items():
+        with np.load(path) as held:
+            arrays = {key: held[key] for key in InstrumentPatches._fields}
         # What is measured is kept a bit a sample, along the last axis it runs on
         last = layout.shapes[name][-1] if rows[name][0].axes[-1] == Axis.GROUND else 1
         arrays["measured"] = np.unpackbits(
