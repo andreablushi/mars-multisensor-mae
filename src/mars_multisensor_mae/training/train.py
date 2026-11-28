@@ -30,6 +30,8 @@ from mars_multisensor_mae.training.validate import validation_terms
 
 log = console_logger(__name__)
 
+RECOMPILE_LIMIT = 64
+
 
 def train(
     model: CrossSensorMAE,
@@ -101,6 +103,8 @@ def train(
         raise ValueError("a compiled model needs activation_checkpointing off")
     for part in (*model.encoders.values(), *model.decoders.values()):
         part.checkpointed = activation_checkpointing
+    if compiled:
+        torch._dynamo.config.recompile_limit = RECOMPILE_LIMIT
     stepped = torch.compile(model, dynamic=True) if compiled else model
     training, validation = (
         tile_loader(
