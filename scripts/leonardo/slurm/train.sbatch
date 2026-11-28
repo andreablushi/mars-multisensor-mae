@@ -1,6 +1,6 @@
 #!/bin/bash
 # Trains one run offline on one A100 and 8 cores, a quarter of a Booster node:
-#   sbatch scripts/leonardo/train.sbatch <group>/<name> [--evaluate] [key=value ...]
+#   sbatch scripts/leonardo/slurm/train.sbatch <group>/<name> [--evaluate] [key=value ...]
 # submitted by submit.sh, which sets the folder it writes in. The checkpoint is written
 # where an offline evaluation finds the model's artifact.
 #SBATCH --partition=boost_usr_prod
@@ -12,6 +12,5 @@
 #SBATCH --time=48:00:00
 set -euo pipefail
 export WANDB_MODE=offline PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-"$UV_PROJECT_ENVIRONMENT/bin/python" scripts/train.py "$@" \
-    dataset.store=disk "dataset.root=$WORK/dataset" "dataset.ready_root=$FAST/ready" \
+"$UV_PROJECT_ENVIRONMENT/bin/python" scripts/train.py "$@" "dataset.root=$WORK/dataset" \
     "training.checkpoints=$MAE_OUTPUT_ROOT/artifacts/model-${1//\//.}"

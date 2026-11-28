@@ -25,12 +25,6 @@ RECONSTRUCTION_FILE = "reconstruction-{}-{}.npz"
 
 RANGING_FILE = "ranging-{}-{}.npz"
 
-READY_ROOT_NAME = "ready"
-
-READY_TILE_FILE = "{}/{}.npz"
-
-READY_MARKER = "complete"
-
 
 def build_root(build: str, root: str) -> Path:
     """Return where one build of the dataset sits on this machine.
@@ -45,17 +39,22 @@ def build_root(build: str, root: str) -> Path:
     return REPO_ROOT / root / build
 
 
-def ready_setup_folder(name: str, setup: Sequence[object]) -> str:
-    """Return the folder one instrument's tiles cut under one setup are kept in.
+def ready_tile_path(
+    identity: str, name: str, setup: Sequence[object], band: str
+) -> str:
+    """Return where one instrument's patches of a tile are kept, under its build's root.
 
     Args:
+        identity: The tile.
         name: The instrument, as ODE names it.
         setup: What the patches were cut under, hashed into the folder name.
+        band: The folder the tile's crops sit in, the first of their path.
 
     Returns:
-        folder: The folder, relative to the build's cut tiles.
+        path: The tile's uncompressed npz, relative to the build's root.
     """
-    return f"{name}-{zlib.crc32(repr(setup).encode()):08x}"
+    crc = zlib.crc32(repr(setup).encode())
+    return f"ready/{name}-{crc:08x}/{band}/{identity}.npz"
 
 
 def checkpoint_path(checkpoints: str, name: str) -> Path:
