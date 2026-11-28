@@ -25,6 +25,8 @@ class Decoder(nn.Module):
         blocks: The transformer the patches read the context through.
         predict: From a token to every sample of its patch.
         acquisition: What tells a hidden patch's query how it was acquired, or None.
+        checkpointed: Whether the blocks' activations are recomputed in the backward
+            pass instead of kept.
     """
 
     def __init__(
@@ -63,6 +65,7 @@ class Decoder(nn.Module):
         nn.init.zeros_(self.predict.weight)
         nn.init.zeros_(self.predict.bias)
         self.acquisition = AcquisitionConditioning(acquired, dim) if acquired else None
+        self.checkpointed = True
 
     def forward(
         self, context: Context, position: Tensor, acquisition: Tensor, hidden: Tensor
@@ -89,15 +92,20 @@ class Decoder(nn.Module):
         # The readable context and the hidden patches are read, nothing else
         readable = torch.cat([context.readable, hidden], dim=1)  # (B, S + K)
         # The context is only keys, only the patch slots ask as queries and are updated
-        # The blocks are recomputed on the way back, so only one pass is held at once
+        # When checkpointed, the blocks are recomputed on the way back, so only one pass
+        # is held at once
         count = context.tokens.shape[1]
-        keys = checkpoint(
-            self.blocks,
-            keys,
-            readable.unsqueeze(1),
-            placed,
-            count,
-            use_reentrant=False,
+        keys = (
+            checkpoint(
+                self.blocks,
+                keys,
+                readable.unsqueeze(1),
+                placed,
+                count,
+                use_reentrant=False,
+            )
+            if self.checkpointed
+            else self.blocks(keys, readable.unsqueeze(1), placed, count)
         )  # (B, S + K, D')
         # Write every sample of each patch slot from its query
         written = self.predict(keys[:, count:])  # (B, K, prod P)

@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import asdict
 
-from dhub.store import published_build, published_dataset_build
-from dhub.submit import requested_read_workers, run_stage
+from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
 from mars_multisensor_dataset.building.configs import sharad
-from utils.model import built_pretrained_model
+from utils.models import built_pretrained_model
 
 from mars_multisensor_mae.architecture.load import cross_sensor_mae_with_logged_weights
 from mars_multisensor_mae.architecture.models.context import Pooling
@@ -24,9 +24,20 @@ from mars_multisensor_mae.logs.evaluation import (
     RECONSTRUCTION,
     kept_evaluation_values,
     log_kept_part,
-    retire_evaluation_run,
 )
-from mars_multisensor_mae.logs.tracker import console_logger, start_logging, tracked_run
+from mars_multisensor_mae.logs.tracker import (
+    console_logger,
+    retire_run,
+    start_logging,
+    tracked_run,
+)
+
+if "SLURM_JOB_ID" in os.environ:
+    from leonardo.store import published_build, published_dataset_build
+    from leonardo.submit import requested_read_workers
+else:
+    from dhub.store import published_build, published_dataset_build
+    from dhub.submit import requested_read_workers
 
 log = console_logger(__name__)
 
@@ -148,7 +159,7 @@ def run_evaluation(
         )
     run.finish()
     if old is not None:
-        retire_evaluation_run(old, asked)
+        retire_run(old, asked)
 
 
 if __name__ == "__main__":

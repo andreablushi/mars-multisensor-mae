@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import zlib
 from collections.abc import Sequence
 from pathlib import Path
@@ -12,9 +13,11 @@ ENV_PATH = REPO_ROOT / ".env"
 
 CONFIGS_ROOT = REPO_ROOT / "configs"
 
-ARTIFACTS_ROOT = REPO_ROOT / "artifacts"
+OUTPUT_ROOT = Path(os.environ.get("MAE_OUTPUT_ROOT", REPO_ROOT))
 
-RESULTS_ROOT = REPO_ROOT / "results"
+ARTIFACTS_ROOT = OUTPUT_ROOT / "artifacts"
+
+RESULTS_ROOT = OUTPUT_ROOT / "results"
 
 RESULTS_FILE = "results.parquet"
 
@@ -28,7 +31,7 @@ def build_root(build: str, root: str) -> Path:
 
     Args:
         build: The build's name.
-        root: The folder holding the builds, relative to the repository.
+        root: The folder holding the builds, relative to the repository or absolute.
 
     Returns:
         root: The build's folder.
@@ -36,21 +39,22 @@ def build_root(build: str, root: str) -> Path:
     return REPO_ROOT / root / build
 
 
-def ready_array_path(
-    identity: str, name: str, setup: Sequence[object], key: str
+def ready_tile_path(
+    identity: str, name: str, setup: Sequence[object], band: str
 ) -> str:
-    """Return where one array of one tile's patches is kept, under its build's root.
+    """Return where one instrument's patches of a tile are kept, under its build's root.
 
     Args:
         identity: The tile.
         name: The instrument, as ODE names it.
         setup: What the patches were cut under, hashed into the folder name.
-        key: Which of the patch arrays.
+        band: The folder the tile's crops sit in, the first of their path.
 
     Returns:
-        path: The array's file, relative to the build's root.
+        path: The tile's uncompressed npz, relative to the build's root.
     """
-    return f"ready/{identity}/{name}-{zlib.crc32(repr(setup).encode()):08x}/{key}.npy"
+    crc = zlib.crc32(repr(setup).encode())
+    return f"ready/{name}-{crc:08x}/{band}/{identity}.npz"
 
 
 def checkpoint_path(checkpoints: str, name: str) -> Path:

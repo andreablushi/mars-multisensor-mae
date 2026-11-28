@@ -30,3 +30,11 @@ acquisition_in_encoders: true
 
 # Checkpoint folder.
 checkpoints: checkpoints
+
+# Whether the encoders and decoders recompute their blocks in the backward pass
+# instead of keeping the activations, trading speed for memory.
+activation_checkpointing: true
+
+# Whether the training steps run the model compiled, which needs
+# activation_checkpointing off.
+compile: false
