@@ -70,7 +70,7 @@ def train(
     Raises:
         ValueError: When the model is compiled with its activations checkpointed.
     """
-    seed = dataset_config.seed
+    seed = training_config.seed
     num_epochs, steps_per_epoch = (
         training_config.num_epochs,
         training_config.steps_per_epoch,
@@ -91,7 +91,7 @@ def train(
             layout,
             dataset_config.budget,
             dataset_config.budget_scale,
-            seed,
+            dataset_config.seed,
             training_config.batch_size,
             workers,
             shuffled,

@@ -31,6 +31,9 @@ acquisition_in_encoders: true
 # Checkpoint folder.
 checkpoints: checkpoints
 
+# Seed of the model's initial weights and masks; a seed run sets it, never dataset.seed.
+seed: ${dataset.seed}
+
 # Whether the encoders and decoders recompute their blocks in the backward pass
 # instead of keeping the activations, trading speed for memory.
 activation_checkpointing: true
