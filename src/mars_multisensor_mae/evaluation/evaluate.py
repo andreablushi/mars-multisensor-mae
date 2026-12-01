@@ -13,6 +13,7 @@ from wandb.sdk.wandb_run import Run
 
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.architecture.models.context import Pooling
+from mars_multisensor_mae.configs.schema import EvaluationConfig
 from mars_multisensor_mae.dataset.loader import tile_loader
 from mars_multisensor_mae.dataset.models.patch import PatchLayout
 from mars_multisensor_mae.dataset.store import DatasetBuild
@@ -30,8 +31,7 @@ def evaluate(
     model: CrossSensorMAE | MOMOBaseline,
     build: DatasetBuild,
     layout: PatchLayout,
-    batch_size: int,
-    neighbours: int,
+    evaluation_config: EvaluationConfig,
     rank_build: DatasetBuild,
     rank_tiles: Sequence[str],
     budget: Mapping[str, int],
@@ -49,8 +49,8 @@ def evaluate(
         build: The build the labelled tiles are read from.
         layout: How each instrument is cut into patches, and the shape the model
             reads one in.
-        batch_size: How many tiles one batch of the vector pass holds.
-        neighbours: How many neighbours the kNN vote reads.
+        evaluation_config: How many tiles one batch of the vector pass holds, and
+            how many neighbours the kNN vote reads.
         rank_build: The training build RankMe's tiles are read from.
         rank_tiles: The training tiles RankMe reads, as the source dataset in the
             paper.
@@ -65,7 +65,15 @@ def evaluate(
     """
     by_tile = build.read_observation_metadata()
     loader = tile_loader(
-        build, by_tile, layout, None, 1.0, seed, batch_size, workers, False
+        build,
+        by_tile,
+        layout,
+        None,
+        1.0,
+        seed,
+        evaluation_config.batch_size,
+        workers,
+        False,
     )
     vectors = [
         pooled.sorted_by_identity()
@@ -93,7 +101,7 @@ def evaluate(
     log_evaluation(
         run,
         run_name,
-        metrics_by_view(vectors, raw, classes, neighbours),
+        metrics_by_view(vectors, raw, classes, evaluation_config.neighbours),
         modality_gap_by_pooling(vectors),
         vectors,
         write_vectors(run_name, classes, vectors),

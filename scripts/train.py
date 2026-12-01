@@ -12,7 +12,6 @@ from evaluate import run_evaluation
 from torch.utils.data import random_split
 from utils.models import built_pretrained_model
 
-from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.configs.load import load_config, named_generator
 from mars_multisensor_mae.logs.tracker import (
     TRAINING,
@@ -75,24 +74,9 @@ def run_training(
         training,
         validation,
         layout,
-        config.dataset.budget,
-        config.dataset.budget_scale,
-        config.training.batch_size,
+        config.dataset,
+        config.training,
         workers,
-        config.training.num_epochs,
-        config.training.steps_per_epoch,
-        config.training.learning_rate,
-        config.training.weight_decay,
-        config.training.warmup_steps,
-        config.training.max_grad_norm,
-        config.training.masking.mask_ratio,
-        config.training.contrastive.instruments,
-        Pooling(config.training.contrastive.pooling),
-        config.training.contrastive.temperature,
-        config.training.checkpoints,
-        config.training.activation_checkpointing,
-        config.training.compile,
-        config.dataset.seed,
         device,
         run,
         asdict(config),

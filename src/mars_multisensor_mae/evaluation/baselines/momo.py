@@ -17,6 +17,7 @@ from torch import Tensor, nn
 
 from mars_multisensor_mae.architecture.models.context import Context, EncodedBatch
 from mars_multisensor_mae.architecture.models.tokens import Tokens
+from mars_multisensor_mae.configs.schema import MOMOConfig
 from mars_multisensor_mae.dataset.models.patch import PatchLayout
 from mars_multisensor_mae.logs.evaluation import EVALUATION
 
@@ -44,28 +45,26 @@ class MOMOBaseline(VisionTransformer):
     def fetch_checkpoint(
         cls,
         root: Path,
-        repository: str,
-        checkpoint: str,
+        momo_config: MOMOConfig,
         layout: PatchLayout,
-        patch_m: float,
         device: torch.device,
     ) -> MOMOBaseline:
         """Return MOMO's encoder, its checkpoint fetched if missing, deleted once read.
 
         Args:
             root: Where downloaded artifacts are kept on this machine.
-            repository: The Hugging Face repository holding the checkpoints.
-            checkpoint: The checkpoint's path inside it, such as vit-b-16/momo.pth.
+            momo_config: The Hugging Face repository, the checkpoint's path inside it
+                and how far one patch runs on the ground.
             layout: How CTX is cut into patches, which must match MOMO's patch.
-            patch_m: How far one patch runs on the ground, in metres.
             device: Where it runs.
 
         Returns:
             baseline: The encoder in evaluation mode on the device, decoder left out.
         """
         folder = root / CHECKPOINT_FOLDER
+        checkpoint = momo_config.checkpoint
         if not (folder / checkpoint).is_file():
-            hf_hub_download(repository, checkpoint, local_dir=folder)
+            hf_hub_download(momo_config.repository, checkpoint, local_dir=folder)
         weights = torch.load(folder / checkpoint, "cpu", weights_only=False)["model"]
         shutil.rmtree(folder)
         patch = weights["patch_embed.proj.weight"].shape[-1]
@@ -83,7 +82,7 @@ class MOMOBaseline(VisionTransformer):
         )
         if missing := model.load_state_dict(weights, strict=False).missing_keys:
             raise ValueError(f"MOMO's checkpoint lacks {missing}")
-        model.layout, model.patch_m = layout, patch_m
+        model.layout, model.patch_m = layout, momo_config.patch_m
         return model.to(device).eval()
 
     def cut_image_windows(self, tokens: Tokens) -> tuple[Tensor, Tensor, Tensor]:

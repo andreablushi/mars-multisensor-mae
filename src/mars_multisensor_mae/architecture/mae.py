@@ -15,6 +15,7 @@ from mars_multisensor_mae.architecture.models.context import (
 )
 from mars_multisensor_mae.architecture.models.tokens import Tokens
 from mars_multisensor_mae.configs.load import named_rng
+from mars_multisensor_mae.configs.schema import ModelConfig
 
 
 class CrossSensorMAE(nn.Module):
@@ -35,14 +36,7 @@ class CrossSensorMAE(nn.Module):
         conditions: dict[str, int],
         acquired: dict[str, int],
         acquired_in_encoders: bool,
-        encoder_dim: int,
-        encoder_heads: int,
-        encoder_depth: int,
-        crossencoder_depth: int,
-        decoder_dim: int,
-        decoder_heads: int,
-        decoder_depth: int,
-        projector_dim: int,
+        model_config: ModelConfig,
         seed: int,
     ) -> None:
         """Build every part for the instruments the model reads, each from its own seed.
@@ -54,24 +48,18 @@ class CrossSensorMAE(nn.Module):
             acquired: How many acquisition angles each instrument's decoder reads
                 each patch with.
             acquired_in_encoders: Whether each encoder reads them too.
-            encoder_dim: How wide a token is everywhere but the decoders.
-            encoder_heads: How many attention heads every encoder runs.
-            encoder_depth: How many blocks each instrument encoder stacks.
-            crossencoder_depth: How many blocks the cross-sensor encoder stacks.
-            decoder_dim: How wide a token is in the decoders.
-            decoder_heads: How many attention heads the decoders run.
-            decoder_depth: How many blocks each decoder stacks.
-            projector_dim: How wide the vector MIM reads is, out of the projector.
+            model_config: How wide and deep each part is.
             seed: What every part's starting weights are drawn from, so a part
                 starts the same in every setup that has it.
         """
         super().__init__()
+        dim = model_config.encoder_dim
         # One encoder per instrument, each from its patches to tokens
         self.encoders = nn.ModuleDict()
         # One stack the instruments read together pass through, on shared weights
         with named_rng(seed, "crossencoder"):
             self.crossencoder = CrossSensorEncoder(
-                encoder_dim, encoder_heads, crossencoder_depth
+                dim, model_config.encoder_heads, model_config.crossencoder_depth
             )
         # One decoder per instrument, each writing its patches back from the tokens
         self.decoders = nn.ModuleDict()
@@ -81,24 +69,24 @@ class CrossSensorMAE(nn.Module):
                     shape,
                     conditions[name],
                     acquired[name] if acquired_in_encoders else 0,
-                    encoder_dim,
-                    encoder_heads,
-                    encoder_depth,
+                    dim,
+                    model_config.encoder_heads,
+                    model_config.encoder_depth,
                 )
             with named_rng(seed, f"decoders.{name}"):
                 self.decoders[name] = Decoder(
                     shape,
                     acquired[name],
-                    encoder_dim,
-                    decoder_dim,
-                    decoder_heads,
-                    decoder_depth,
+                    dim,
+                    model_config.decoder_dim,
+                    model_config.decoder_heads,
+                    model_config.decoder_depth,
                 )
         with named_rng(seed, "projector"):
             self.projector = nn.Sequential(
-                nn.Linear(encoder_dim, encoder_dim),
+                nn.Linear(dim, dim),
                 nn.GELU(),
-                nn.Linear(encoder_dim, projector_dim),
+                nn.Linear(dim, model_config.projector_dim),
             )
 
     def embed_tokens(

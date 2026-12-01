@@ -16,7 +16,7 @@ from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.architecture.models.context import Context
 from mars_multisensor_mae.architecture.models.tokens import Tokens
 from mars_multisensor_mae.configs.load import mask_generators
-from mars_multisensor_mae.configs.schema import DrawnTile
+from mars_multisensor_mae.configs.schema import ReconstructionConfig
 from mars_multisensor_mae.dataset.models.patch import (
     PatchLayout,
 )
@@ -32,10 +32,9 @@ NEAR_M = 3000.0
 def evaluate_reconstruction(
     model: CrossSensorMAE,
     build: DatasetBuild,
-    tiles: Mapping[str, DrawnTile],
+    reconstruction_config: ReconstructionConfig,
     layout: PatchLayout,
     mask_ratio: float,
-    ranging: Sequence[str],
     seed: int,
     device: torch.device,
     run: Run,
@@ -46,20 +45,21 @@ def evaluate_reconstruction(
     Args:
         model: The model, on the device.
         build: The build the tiles are read from.
-        tiles: The tiles drawn as reconstructions and attention maps, by what they
-            show, with each instrument's observation shown.
+        reconstruction_config: The tiles drawn, with each instrument's observation
+            shown, and the two ranging instruments, ranged when the layout has both.
         layout: How each instrument is cut into patches, and the shape the model
             reads one in.
         mask_ratio: The share of each instrument's patches hidden from its encoder.
-        ranging: The two ranging instruments, each also rebuilt from the other alone.
         seed: What fixes the masks.
         device: Where the model runs.
         run: The tracked run.
         run_name: What the run is called, which names its results and artifact.
     """
     by_tile = build.read_observation_metadata()
+    ranging = reconstruction_config.ranging
+    ranging = ranging if set(ranging) <= set(layout.sizes) else []
     reconstructions, rangings = {}, {}
-    for place, drawn in tiles.items():
+    for place, drawn in reconstruction_config.tiles.items():
         by_query, ranged = reconstruction_and_attention(
             model,
             build,

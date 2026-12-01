@@ -31,17 +31,9 @@ def built_pretrained_model(
     """
     return built_cross_sensor_mae(
         build,
-        config.model.instruments,
+        config.model,
         config.dataset.patchsize,
         config.training.acquisition_in_encoders,
-        config.model.encoder_dim,
-        config.model.encoder_heads,
-        config.model.encoder_depth,
-        config.model.crossencoder_depth,
-        config.model.decoder_dim,
-        config.model.decoder_heads,
-        config.model.decoder_depth,
-        config.model.projector_dim,
         config.dataset.seed,
     )
 
@@ -61,7 +53,6 @@ def built_baseline(
     """
     if name == RandomBaseline.name:
         return RandomBaseline(*built_pretrained_model(config, build))
-    settings = config.evaluation.momo
     instrument = ctx.LAYOUT.instrument
     layout = PatchLayout.from_index(
         build.read_observation_metadata(),
@@ -69,9 +60,7 @@ def built_baseline(
     )
     return MOMOBaseline.fetch_checkpoint(
         ARTIFACTS_ROOT,
-        settings.repository,
-        settings.checkpoint,
+        config.evaluation.momo,
         layout,
-        settings.patch_m,
         torch.device("cuda" if torch.cuda.is_available() else "cpu"),
     )

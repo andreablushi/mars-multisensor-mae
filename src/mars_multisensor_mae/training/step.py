@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 
 import torch
 from torch import Tensor
@@ -10,6 +10,7 @@ from torch import Tensor
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.architecture.models.tokens import Tokens
+from mars_multisensor_mae.configs.schema import TrainingConfig
 from mars_multisensor_mae.training.loss import (
     mutual_information_maximization_losses,
     reconstruction_error,
@@ -50,10 +51,7 @@ def masking_random_correspondence(
 def batch_step(
     model: CrossSensorMAE,
     batch: dict[str, Tokens],
-    mask_ratio: float,
-    aligned: Sequence[str],
-    pooling: Pooling,
-    temperature: float,
+    training_config: TrainingConfig,
     generators: Mapping[str, torch.Generator],
     device: torch.device,
 ) -> dict[str, Tensor]:
@@ -62,10 +60,7 @@ def batch_step(
     Args:
         model: The model, on the device.
         batch: Each instrument's patches over the batch, as the loader hands it.
-        mask_ratio: The share of each instrument's patches hidden from its encoder.
-        aligned: The instruments MIM aligns, none for no MIM.
-        pooling: What MIM aligns of each instrument, its GAP or its CLS.
-        temperature: What MIM divides every cosine by.
+        training_config: The share of patches hidden, and what MIM aligns and how.
         generators: What fixes each instrument's masks, on the device.
         device: Where the model runs.
 
@@ -73,9 +68,14 @@ def batch_step(
         terms: Every loss term over the batch, and the loss.
     """
     batch = {name: tokens.to(device) for name, tokens in batch.items()}
-    visible, hidden = masking_random_correspondence(batch, mask_ratio, generators)
+    contrastive = training_config.contrastive
+    visible, hidden = masking_random_correspondence(
+        batch, training_config.masking.mask_ratio, generators
+    )
     with torch.autocast(device.type, dtype=torch.float16):
-        predictions, pooled = model(batch, visible, hidden, pooling)
+        predictions, pooled = model(
+            batch, visible, hidden, Pooling(contrastive.pooling)
+        )
     terms = {
         f"{kind}/{name}": reconstruction_error(
             predictions[kind][name], batch[name], hidden[name]
@@ -84,5 +84,8 @@ def batch_step(
         for name in batch
     }
     return terms_with_total_loss(
-        terms, mutual_information_maximization_losses(pooled, aligned, temperature)
+        terms,
+        mutual_information_maximization_losses(
+            pooled, contrastive.instruments, contrastive.temperature
+        ),
     )

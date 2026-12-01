@@ -11,6 +11,7 @@ from torch import nn
 from torch.optim.lr_scheduler import LambdaLR
 
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
+from mars_multisensor_mae.configs.schema import TrainingConfig
 
 
 def cosine_warmup_share(step: int, warmup_steps: int, num_steps: int) -> float:
@@ -90,19 +91,14 @@ def grouped_optimizer_and_schedule(
 
 
 def optimizer_and_schedule(
-    model: CrossSensorMAE,
-    learning_rate: float,
-    weight_decay: float,
-    warmup_steps: int,
-    num_steps: int,
+    model: CrossSensorMAE, training_config: TrainingConfig, num_steps: int
 ) -> tuple[torch.optim.AdamW, LambdaLR]:
     """Return AdamW over the model, its vectors undecayed, and the rate's schedule.
 
     Args:
         model: The model trained.
-        learning_rate: The peak learning rate.
-        weight_decay: The AdamW weight decay of every matrix.
-        warmup_steps: How many steps the rate climbs before the cosine decay.
+        training_config: The peak rate, the weight decay of every matrix and the
+            warmup steps.
         num_steps: How many steps the schedule runs for.
 
     Returns:
@@ -110,9 +106,13 @@ def optimizer_and_schedule(
         scheduler: The warmup and cosine decay the optimizer's rate follows.
     """
     return grouped_optimizer_and_schedule(
-        decayed_parameter_groups(model.parameters(), learning_rate, weight_decay),
+        decayed_parameter_groups(
+            model.parameters(),
+            training_config.learning_rate,
+            training_config.weight_decay,
+        ),
         (0.9, 0.95),
         True,
-        warmup_steps,
+        training_config.warmup_steps,
         num_steps,
     )

@@ -13,7 +13,6 @@ from utils.models import built_pretrained_model
 
 from mars_multisensor_mae.architecture.load import cross_sensor_mae_with_logged_weights
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
-from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.configs.load import load_config, named_sample
 from mars_multisensor_mae.configs.paths import ARTIFACTS_ROOT, results_directory
 from mars_multisensor_mae.configs.schema import Config
@@ -158,8 +157,7 @@ def evaluate_model(
             model,
             build,
             layout,
-            config.evaluation.batch_size,
-            config.evaluation.neighbours,
+            config.evaluation,
             rank_build,
             rank_tiles,
             config.dataset.budget,
@@ -173,14 +171,12 @@ def evaluate_model(
     if RECONSTRUCTION in kept:
         log_kept_part(run, *kept[RECONSTRUCTION], PART_STEPS[RECONSTRUCTION])
     if RECONSTRUCTION in asked:
-        ranging = config.evaluation.reconstruction.ranging
         evaluate_reconstruction(
             model,
             build,
-            config.evaluation.reconstruction.tiles,
+            config.evaluation.reconstruction,
             layout,
             config.training.masking.mask_ratio,
-            ranging if set(ranging) <= set(config.model.instruments) else [],
             config.dataset.seed,
             device,
             run,
@@ -196,9 +192,7 @@ def evaluate_model(
             ),
             layout.only([name]),
             config.evaluation.batch_size,
-            settings.qualitative.queries,
-            settings.qualitative.top_k,
-            Pooling(settings.qualitative.pooling),
+            settings.qualitative,
             config.dataset.seed,
             workers,
             device,
