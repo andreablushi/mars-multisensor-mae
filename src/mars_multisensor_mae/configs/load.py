@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import zlib
 from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
-from dataclasses import fields
+from contextlib import contextmanager, nullcontext
 
 import torch
+from hydra import compose, initialize_config_dir
+from hydra.core.global_hydra import GlobalHydra
 from omegaconf import OmegaConf
 
 from mars_multisensor_mae.configs.paths import CONFIGS_ROOT
@@ -15,24 +16,22 @@ from mars_multisensor_mae.configs.schema import Config
 
 
 def load_config(overrides: Sequence[str] = ()) -> Config:
-    """Return what one run is settled from, read under the schema.
+    """Return what one run is settled from, composed by Hydra under the schema.
 
     Args:
-        overrides: What to change, as dotted keys: `training.learning_rate=1e-3`.
+        overrides: Hydra overrides of the sections: `training.learning_rate=1e-3`.
 
     Returns:
         config: The run's choices, every key checked against the schema.
     """
-    read = {
-        one.name: OmegaConf.load(CONFIGS_ROOT / f"{one.name}.yaml")
-        for one in fields(Config)
-    }
-    return OmegaConf.to_object(
-        OmegaConf.merge(
-            OmegaConf.structured(Config),
-            OmegaConf.merge(read, OmegaConf.from_dotlist(list(overrides))),
-        )
+    reading = (
+        nullcontext()
+        if GlobalHydra.instance().is_initialized()
+        else initialize_config_dir(str(CONFIGS_ROOT), version_base="1.3")
     )
+    with reading:
+        composed = compose("config", overrides=list(overrides))
+    return OmegaConf.to_object(OmegaConf.merge(OmegaConf.structured(Config), composed))
 
 
 def named_seed(seed: int, name: str) -> int:

@@ -1,14 +1,16 @@
-"""Evaluating one logged model: run here by default, or submitted with --dh."""
+"""Evaluating one logged model: run here by default, or submitted with dh=true."""
 
 from __future__ import annotations
 
 import os
 from dataclasses import asdict
 
+import hydra
 import torch
 from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
 from mars_multisensor_dataset.building.configs import sharad
+from omegaconf import DictConfig
 from utils.models import built_pretrained_model
 
 from mars_multisensor_mae.architecture.load import cross_sensor_mae_with_logged_weights
@@ -203,13 +205,17 @@ def evaluate_model(
         retire_run(old, asked)
 
 
+@hydra.main(
+    config_path="../configs", config_name="scripts/evaluate", version_base="1.3"
+)
+def main(composed: DictConfig) -> None:
+    """Run the stage here or submit it, as the composed switches ask.
+
+    Args:
+        composed: Every section and the script's switches, overrides applied.
+    """
+    run_stage(EVALUATION, run_evaluation, composed)
+
+
 if __name__ == "__main__":
-    run_stage(
-        EVALUATION,
-        run_evaluation,
-        __doc__,
-        {
-            "reconstruction": "rebuild and draw the tiles alone",
-            "lavaflow": "run the lava flow retrieval alone",
-        },
-    )
+    main()

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Evaluates one logged model offline on one A100 and 8 cores, a quarter of a Booster node:
-#   sbatch scripts/leonardo/slurm/evaluate.sbatch <group>/<name> [key=value ...]
+#   sbatch scripts/leonardo/slurm/evaluate.sbatch run_name=<group>/<name> [key=value ...]
 # submitted by submit.sh, which downloaded the model into the folder it writes in.
 #SBATCH --partition=boost_usr_prod
 #SBATCH --nodes=1

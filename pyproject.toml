@@ -11,6 +11,7 @@ dependencies = [
     "mars-multisensor-dataset @ https://github.com/andreablushi/mars-multisensor-dataset/archive/refs/heads/main.tar.gz",
     "mars-multisensor-benchmark @ https://github.com/andreablushi/mars-multisensor-benchmark/archive/refs/heads/main.tar.gz",
     "numpy>=2.5.2",
+    "hydra-core>=1.3.7",
     "omegaconf>=2.3",
     "python-dotenv>=1.0",
     "scikit-learn>=1.8",

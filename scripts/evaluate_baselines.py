@@ -1,12 +1,14 @@
-"""Evaluating the baselines in place of a logged model: run here, or with --dh."""
+"""Evaluating the baselines in place of a logged model: run here, or with dh=true."""
 
 from __future__ import annotations
 
 import os
 
+import hydra
 from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
 from evaluate import evaluate_model
+from omegaconf import DictConfig
 from utils.models import built_baseline
 
 from mars_multisensor_mae.configs.load import load_config
@@ -68,14 +70,19 @@ def run_baseline_evaluation(
         )
 
 
+@hydra.main(
+    config_path="../configs",
+    config_name="scripts/evaluate_baselines",
+    version_base="1.3",
+)
+def main(composed: DictConfig) -> None:
+    """Run the stage here or submit it, as the composed switches ask.
+
+    Args:
+        composed: Every section and the script's switches, overrides applied.
+    """
+    run_stage(STAGE, run_baseline_evaluation, composed)
+
+
 if __name__ == "__main__":
-    run_stage(
-        STAGE,
-        run_baseline_evaluation,
-        __doc__,
-        {
-            "reconstruction": "rebuild and draw the tiles alone",
-            "lavaflow": "run the lava flow retrieval alone",
-        },
-        {"baseline": (list(BASELINES), "evaluate this baseline alone")},
-    )
+    main()

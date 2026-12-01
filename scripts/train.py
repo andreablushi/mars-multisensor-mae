@@ -1,4 +1,4 @@
-"""Training one run: run here by default, or submitted with --dh."""
+"""Training one run: run here by default, or submitted with dh=true."""
 
 from __future__ import annotations
 
@@ -6,9 +6,11 @@ import os
 import shutil
 from dataclasses import asdict
 
+import hydra
 from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
 from evaluate import run_evaluation
+from omegaconf import DictConfig
 from torch.utils.data import random_split
 from utils.models import built_pretrained_model
 
@@ -88,10 +90,15 @@ def run_training(
         run_evaluation.__wrapped__(run_name, overrides)
 
 
+@hydra.main(config_path="../configs", config_name="scripts/train", version_base="1.3")
+def main(composed: DictConfig) -> None:
+    """Run the stage here or submit it, as the composed switches ask.
+
+    Args:
+        composed: Every section and the script's switches, overrides applied.
+    """
+    run_stage(TRAINING, run_training, composed)
+
+
 if __name__ == "__main__":
-    run_stage(
-        TRAINING,
-        run_training,
-        __doc__,
-        {"evaluate": "evaluate the model once trained"},
-    )
+    main()

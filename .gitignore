@@ -30,3 +30,6 @@ __pycache__/
 
 # Configs of the seasonal runs
 /configs/seasonal
+
+# Hydra's record of a sweep
+multirun.yaml
