@@ -1,7 +1,8 @@
 #!/bin/bash
 # Submits one stage from a Leonardo login node:
 #   scripts/leonardo/slurm/submit.sh <train|evaluate> <group>/<name> [flags] [key=value ...]
-# Downloads here the model an evaluation reads, queues the offline GPU job, then the
+#   scripts/leonardo/slurm/submit.sh evaluate_baselines <group> [--baseline x] [key=value ...]
+# Downloads here the model an evaluation reads, or MOMO's checkpoint, queues the offline GPU job, then the
 # sync job on lrd_all_serial once it succeeds. Everything the jobs write sits in one
 # folder under $WORK/jobs, removed by the sync; SLURM logs go to $WORK/logs.
 set -euo pipefail
@@ -25,8 +26,8 @@ export WANDB_DIR=$MAE_OUTPUT_ROOT
 export WANDB_DATA_DIR=$MAE_OUTPUT_ROOT/wandb-data
 export WANDB_CACHE_DIR=$MAE_OUTPUT_ROOT/wandb-cache
 trap 'rm -rf "$MAE_OUTPUT_ROOT"' ERR
-if [[ $stage == evaluate ]]; then
-    "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/leonardo/submit.py "$run_name"
+if [[ $stage == evaluate* ]]; then
+    "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/leonardo/submit.py "$stage" "${@:2}"
 fi
 logs=$WORK/logs/%x-%j.out
 job=$(sbatch --parsable --job-name="$stage-$flat" --output="$logs" "scripts/leonardo/slurm/$stage.sbatch" "${@:2}")

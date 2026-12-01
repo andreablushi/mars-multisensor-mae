@@ -49,7 +49,9 @@ def log_evaluation(
     """
     scores = [score for one in metrics for score in one.scores()] + list(gaps)
     drawn = {
-        pooled.pooling: modality_gap_image(pooled.instruments) for pooled in vectors
+        pooled.pooling: modality_gap_image(pooled.instruments)
+        for pooled in vectors
+        if len(pooled.instruments) > 1
     }
     run.summary.update(score_summary(EVALUATION, scores))
     run.log(

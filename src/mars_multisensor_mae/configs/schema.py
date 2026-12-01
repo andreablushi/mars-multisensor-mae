@@ -186,6 +186,21 @@ class LavaFlowConfig:
 
 
 @dataclass
+class MOMOConfig:
+    """Which MOMO checkpoint the momo baseline reads, and how it places CTX patches.
+
+    Attributes:
+        repository: The Hugging Face repository holding MOMO's checkpoints.
+        checkpoint: The checkpoint's path inside it.
+        patch_m: How far one CTX patch runs on the ground, in metres.
+    """
+
+    repository: str
+    checkpoint: str
+    patch_m: float
+
+
+@dataclass
 class EvaluationConfig:
     """What a trained model's latent space is measured over, and how.
 
@@ -197,6 +212,7 @@ class EvaluationConfig:
         rank_tiles: How many training tiles RankMe reads, each cut to the budget.
         reconstruction: Which tiles are rebuilt and drawn, and what is ranged.
         lavaflow: How the SHARAD crops of buried lava flows are retrieved and drawn.
+        momo: Which MOMO checkpoint the momo baseline reads.
     """
 
     build: str
@@ -205,6 +221,7 @@ class EvaluationConfig:
     rank_tiles: int
     reconstruction: ReconstructionConfig
     lavaflow: LavaFlowConfig
+    momo: MOMOConfig
 
 
 @dataclass

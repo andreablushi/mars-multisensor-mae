@@ -84,36 +84,22 @@ def built_cross_sensor_mae(
     return model, device, layout
 
 
-def trained_run(run_name: str) -> bool:
-    """Return whether a run name stands for trained weights, not the seed's own.
-
-    Args:
-        run_name: What the run is called, a last part of "random" for the seed's own.
-
-    Returns:
-        trained: Whether a logged checkpoint holds its weights.
-    """
-    return run_name.split("/")[-1] != "random"
-
-
 def cross_sensor_mae_with_logged_weights(
     model: CrossSensorMAE, run: Run, run_name: str, artifacts_root: Path
 ) -> CrossSensorMAE:
-    """Return the model with a logged run's latest weights, a "random" run's as drawn.
+    """Return the model with a logged run's latest weights.
 
     Args:
         model: The model, as built.
         run: The tracked run that reads the weights.
-        run_name: What the trained run is called, which names its model, a last
-            part of "random" keeping the seed's own weights.
+        run_name: What the trained run is called, which names its model.
         artifacts_root: Where downloaded artifacts are kept on this machine.
 
     Returns:
         model: The same model, its weights loaded.
     """
-    if trained_run(run_name):
-        path = logged_checkpoint(run, run_name, artifacts_root)
-        held = torch.load(path, map_location="cpu")
-        model.load_state_dict(held["model"])
-        log.info("%s trained for %d steps", run_name, held["step"])
+    path = logged_checkpoint(run, run_name, artifacts_root)
+    held = torch.load(path, map_location="cpu")
+    model.load_state_dict(held["model"])
+    log.info("%s trained for %d steps", run_name, held["step"])
     return model

@@ -18,6 +18,8 @@ dependencies = [
     "wandb>=0.22",
     "pillow>=13.0.0",
     "matplotlib>=3.10",
+    "huggingface-hub>=2.4",
+    "timm>=1.0.31",
 ]
 
 [tool.uv.sources]

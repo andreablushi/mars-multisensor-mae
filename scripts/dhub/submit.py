@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import ssl
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 
 import digitalhub as dh
@@ -53,6 +53,7 @@ def run_stage(
     run: Callable,
     description: str,
     flags: Mapping[str, str] | None = None,
+    choices: Mapping[str, tuple[Sequence[str], str]] | None = None,
 ) -> None:
     """Run one stage here, or register it from a pushed branch or tag and start it.
 
@@ -62,6 +63,8 @@ def run_stage(
         description: What the stage does, shown by --help.
         flags: The switches the handler takes beside the run name and the overrides,
             with their help.
+        choices: The options the handler takes one value of, with the values
+            allowed and their help.
     """
     parsed = argparse.ArgumentParser(description=description)
     parsed.add_argument(
@@ -74,6 +77,8 @@ def run_stage(
     )
     for flag, told in (flags or {}).items():
         parsed.add_argument(f"--{flag}", action="store_true", help=told)
+    for option, (allowed, told) in (choices or {}).items():
+        parsed.add_argument(f"--{option}", choices=allowed, help=told)
     parsed.add_argument(
         "overrides",
         nargs="*",

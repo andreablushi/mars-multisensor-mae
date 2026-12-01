@@ -13,6 +13,7 @@ UV = "/opt/nuclio/uv/uv"
 HANDLERS = {
     "training": "scripts.train:run_training",
     "evaluation": "scripts.evaluate:run_evaluation",
+    "baselines": "scripts.evaluate_baselines:run_baseline_evaluation",
 }
 
 

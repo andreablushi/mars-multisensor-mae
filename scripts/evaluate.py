@@ -5,15 +5,22 @@ from __future__ import annotations
 import os
 from dataclasses import asdict
 
+import torch
 from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
 from mars_multisensor_dataset.building.configs import sharad
 from utils.models import built_pretrained_model
 
 from mars_multisensor_mae.architecture.load import cross_sensor_mae_with_logged_weights
+from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.configs.load import load_config, named_sample
 from mars_multisensor_mae.configs.paths import ARTIFACTS_ROOT, results_directory
+from mars_multisensor_mae.configs.schema import Config
+from mars_multisensor_mae.dataset.models.patch import PatchLayout
+from mars_multisensor_mae.dataset.store import DatasetBuild
+from mars_multisensor_mae.evaluation.baselines import BASELINES
+from mars_multisensor_mae.evaluation.baselines.momo import MOMOBaseline
 from mars_multisensor_mae.evaluation.evaluate import evaluate
 from mars_multisensor_mae.evaluation.lavaflow import evaluate_lavaflow
 from mars_multisensor_mae.evaluation.reconstruct import evaluate_reconstruction
@@ -53,7 +60,7 @@ def run_evaluation(
 
     Args:
         run_name: What the run is called, which names the model read and the
-            tracked run, a last part of "random" measuring the seed's own weights.
+            tracked run.
         overrides: What to change in the configs, as dotted keys.
         reconstruction: Whether to rebuild and draw the tiles, every part when no
             part is asked.
@@ -62,14 +69,52 @@ def run_evaluation(
             other parts copied from the old one, which is then deleted.
     """
     config = load_config(overrides or [])
+    build = published_dataset_build(config, config.evaluation.build)
+    model, device, layout = built_pretrained_model(config, build)
+    evaluate_model(
+        config, build, run_name, model, device, layout, reconstruction, lavaflow
+    )
+
+
+def evaluate_model(
+    config: Config,
+    build: DatasetBuild,
+    run_name: str,
+    model: CrossSensorMAE | MOMOBaseline,
+    device: torch.device,
+    layout: PatchLayout,
+    reconstruction: bool,
+    lavaflow: bool,
+    baseline: str | None = None,
+) -> None:
+    """Measure one model's latent space, rebuild some tiles, retrieve lava flows.
+
+    Args:
+        config: What the run reads and how it is measured.
+        build: The build the labelled tiles are read from.
+        run_name: What the run is called, which names the model read and the
+            tracked run.
+        model: The model as built, on its device.
+        device: Where it runs.
+        layout: How each instrument it reads is cut into patches.
+        reconstruction: Whether to rebuild and draw the tiles, every part when no
+            part is asked.
+        lavaflow: Whether to run the lava flow retrieval, every part when no part
+            is asked; a part asked alone rebuilds the run's evaluation run, the
+            other parts copied from the old one, which is then deleted.
+        baseline: Which baseline the model is, as BASELINES names it, kept as built
+            and run on its own parts; None for a logged model, its weights loaded.
+    """
     whole = not (reconstruction or lavaflow)
     settings = config.evaluation.lavaflow
     name = sharad.LAYOUT.instrument
     retrieved = settings.build is not None and name in config.model.instruments
+    runs = set(PART_STEPS) if baseline is None else BASELINES[baseline].parts
+    alone = {RECONSTRUCTION: reconstruction, LAVAFLOW: lavaflow}
+    if refused := [part for part, on in alone.items() if on and part not in runs]:
+        raise ValueError(f"the {baseline} baseline cannot run {refused}")
     if lavaflow and not retrieved:
         raise ValueError("the lava flow retrieval needs a build and SHARAD")
-    build = published_dataset_build(config, config.evaluation.build)
-    model, device, layout = built_pretrained_model(config, build)
     workers = requested_read_workers(config, EVALUATION)
     asked = [
         part
@@ -78,7 +123,7 @@ def run_evaluation(
             (RECONSTRUCTION, whole or reconstruction),
             (LAVAFLOW, (whole or lavaflow) and retrieved),
         )
-        if on
+        if on and part in runs
     ]
     old = None if whole else tracked_run(run_name, EVALUATION)
     kept = (
@@ -90,13 +135,15 @@ def run_evaluation(
         asdict(config),
         run_name,
         EVALUATION,
-        {"device": str(device)},
+        {"device": str(device), "baseline": baseline},
         spared=old and old.id,
     )
     log.info("evaluating %s on %s", run_name, device)
-    model = cross_sensor_mae_with_logged_weights(
-        model, run, run_name, ARTIFACTS_ROOT
-    ).eval()
+    if baseline is None:
+        model = cross_sensor_mae_with_logged_weights(
+            model, run, run_name, ARTIFACTS_ROOT
+        )
+    model = model.eval()
     if EVALUATION in kept:
         log_kept_part(run, *kept[EVALUATION], PART_STEPS[EVALUATION])
     if whole:

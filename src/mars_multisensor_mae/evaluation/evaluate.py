@@ -16,6 +16,7 @@ from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.dataset.loader import tile_loader
 from mars_multisensor_mae.dataset.models.patch import PatchLayout
 from mars_multisensor_mae.dataset.store import DatasetBuild
+from mars_multisensor_mae.evaluation.baselines.momo import MOMOBaseline
 from mars_multisensor_mae.evaluation.metrics import (
     metrics_by_view,
     modality_gap_by_pooling,
@@ -26,7 +27,7 @@ from mars_multisensor_mae.logs.evaluation import log_evaluation
 
 
 def evaluate(
-    model: CrossSensorMAE,
+    model: CrossSensorMAE | MOMOBaseline,
     build: DatasetBuild,
     layout: PatchLayout,
     batch_size: int,
@@ -100,7 +101,10 @@ def evaluate(
 
 
 def tile_vectors(
-    model: CrossSensorMAE, loader: DataLoader, device: torch.device, raw: bool
+    model: CrossSensorMAE | MOMOBaseline,
+    loader: DataLoader,
+    device: torch.device,
+    raw: bool,
 ) -> list[TileVectors]:
     """Return one vector per tile, pooling and view, unit or raw: each instrument, all.
 
@@ -112,7 +116,7 @@ def tile_vectors(
 
     Returns:
         vectors: CLS, then GAP, rows in the order read; fused is the model's CLS, and
-            for GAP the mean of the instruments'.
+            for GAP the mean of the instruments', None for one instrument.
     """
     tiles = []
     rows = defaultdict(lambda: defaultdict(list))
@@ -147,7 +151,7 @@ def tile_vectors(
             pooling,
             tiles,
             {name: np.concatenate(held) for name, held in by_name.items()},
-            np.concatenate(fused[pooling]),
+            np.concatenate(fused[pooling]) if len(by_name) > 1 else None,
         )
         for pooling, by_name in rows.items()
     ]
