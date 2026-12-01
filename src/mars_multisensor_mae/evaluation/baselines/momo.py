@@ -85,7 +85,9 @@ class MOMOBaseline(VisionTransformer):
         model.layout, model.patch_m = layout, momo_config.patch_m
         return model.to(device).eval()
 
-    def cut_image_windows(self, tokens: Tokens) -> tuple[Tensor, Tensor, Tensor]:
+    def cut_image_windows(
+        self, tokens: Tokens
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
         """Return each sample's CTX cut into windows of MOMO's input, as its images.
 
         Args:
@@ -96,7 +98,9 @@ class MOMOBaseline(VisionTransformer):
                 two observations share holding the first one's; grey stretched to
                 256 levels by the window's range, as three ImageNet-standardised
                 channels. (W, 3, S, S)
-            filled: Which cells of each window hold a patch. (W, C)
+            cell: The cell each present patch sits in, over every window's cells
+                in turn. (T,)
+            kept: Whether each present patch is the one its cell holds. (T,)
             owner: The sample each window belongs to. (W,)
         """
         side, patch = self.patch_embed.grid_size[0], self.patch_embed.patch_size[0]
@@ -136,32 +140,35 @@ class MOMOBaseline(VisionTransformer):
         )
         return (
             (grey.nan_to_num(0.0).unsqueeze(1) - mean) / std,
-            torch.bincount(cell, minlength=cells).view(len(windows), -1) > 0,
+            cell,
+            kept,
             windows[:, 0],
         )
 
     def embed_tokens(self, batch: dict[str, Tokens]) -> EncodedBatch:
-        """Return each tile's CLS and GAP, as `CrossSensorMAE.embed_tokens` hands them.
+        """Return each tile's CLS and patch tokens, as `CrossSensorMAE` hands them.
 
         Args:
             batch: The CTX patches over the batch, keyed as ODE names it.
 
         Returns:
-            encoded: The tile CLS, and CTX's context: that CLS, then the tile GAP,
-                each the mean of its windows', a window's GAP over its filled cells.
+            encoded: The tile CLS, the mean of its windows', and CTX's context: that
+                CLS, then each patch's cell token at the patch centre, a cell two
+                observations share counted once.
         """
         name = ctx.LAYOUT.instrument
-        images, filled, owner = self.cut_image_windows(batch[name])
+        tokens = batch[name]
+        images, cell, kept, owner = self.cut_image_windows(tokens)
         encoded = self.forward_features(images)  # (W, 1 + C, D)
-        gap = (encoded[:, 1:] * filled[..., None]).sum(1) / filled.sum(1, True)
-        tiles = len(batch[name].present)
-        counts = torch.bincount(owner, minlength=tiles).clamp(min=1).view(-1, 1, 1)
-        held = (
-            encoded.new_zeros(tiles, 2, encoded.shape[-1]).index_add(
-                0, owner, torch.stack([encoded[:, 0], gap], 1)
-            )
-            / counts
-        )  # (B, 2, D)
-        position = held.new_zeros(tiles, 2, 3)
-        readable = held.new_ones(tiles, 2, dtype=torch.bool)
-        return EncodedBatch(held[:, 0], {name: Context(held, position, readable)})
+        present = tokens.present  # (B, K)
+        counts = torch.bincount(owner, minlength=len(present)).clamp(min=1)
+        cls = encoded.new_zeros(len(present), encoded.shape[-1]).index_add(
+            0, owner, encoded[:, 0]
+        ) / counts.unsqueeze(-1)  # (B, D)
+        patches = encoded.new_zeros(*present.shape, encoded.shape[-1])  # (B, K, D)
+        patches[present] = encoded[:, 1:].flatten(0, 1)[cell]
+        readable = present.clone()
+        readable[present] = kept
+        counted, position = tokens.readable_and_position_with_cls(readable)
+        held = torch.cat([cls.unsqueeze(1), patches], 1)  # (B, 1 + K, D)
+        return EncodedBatch(cls, {name: Context(held, position, counted)})
