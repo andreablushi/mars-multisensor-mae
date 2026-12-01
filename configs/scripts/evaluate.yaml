@@ -8,5 +8,3 @@ defaults:
 run_name: ???
 # Whether only the tiles are rebuilt and drawn; every part when no part is asked.
 reconstruction: false
-# Whether only the lava flow retrieval runs; a part asked alone rebuilds the run.
-lavaflow: false

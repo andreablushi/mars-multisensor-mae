@@ -9,7 +9,6 @@ import hydra
 import torch
 from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
-from mars_multisensor_dataset.building.configs import sharad
 from omegaconf import DictConfig
 from utils.models import built_pretrained_model
 
@@ -23,11 +22,9 @@ from mars_multisensor_mae.dataset.store import DatasetBuild
 from mars_multisensor_mae.evaluation.baselines import BASELINES
 from mars_multisensor_mae.evaluation.baselines.momo import MOMOBaseline
 from mars_multisensor_mae.evaluation.evaluate import evaluate
-from mars_multisensor_mae.evaluation.lavaflow import evaluate_lavaflow
 from mars_multisensor_mae.evaluation.reconstruct import evaluate_reconstruction
 from mars_multisensor_mae.logs.evaluation import (
     EVALUATION,
-    LAVAFLOW,
     PART_STEPS,
     RECONSTRUCTION,
     kept_evaluation_values,
@@ -41,10 +38,10 @@ from mars_multisensor_mae.logs.tracker import (
 )
 
 if "SLURM_JOB_ID" in os.environ:
-    from leonardo.store import published_build, published_dataset_build
+    from leonardo.store import published_dataset_build
     from leonardo.submit import requested_read_workers
 else:
-    from dhub.store import published_build, published_dataset_build
+    from dhub.store import published_dataset_build
     from dhub.submit import requested_read_workers
 
 log = console_logger(__name__)
@@ -55,26 +52,21 @@ def run_evaluation(
     run_name: str,
     overrides: list[str] | None = None,
     reconstruction: bool = False,
-    lavaflow: bool = False,
 ) -> None:
-    """Measure one logged model's latent space, rebuild some tiles, retrieve lava flows.
+    """Measure one logged model's latent space and rebuild some tiles.
 
     Args:
         run_name: What the run is called, which names the model read and the
             tracked run.
         overrides: What to change in the configs, as dotted keys.
-        reconstruction: Whether to rebuild and draw the tiles, every part when no
-            part is asked.
-        lavaflow: Whether to run the lava flow retrieval, every part when no part
-            is asked; a part asked alone rebuilds the model's evaluation run, the
-            other parts copied from the old one, which is then deleted.
+        reconstruction: Whether to rebuild and draw the tiles alone, which rebuilds
+            the model's evaluation run, the scores copied from the old one, which is
+            then deleted.
     """
     config = load_config(overrides or [])
     build = published_dataset_build(config, config.evaluation.build)
     model, device, layout = built_pretrained_model(config, build)
-    evaluate_model(
-        config, build, run_name, model, device, layout, reconstruction, lavaflow
-    )
+    evaluate_model(config, build, run_name, model, device, layout, reconstruction)
 
 
 def evaluate_model(
@@ -85,10 +77,9 @@ def evaluate_model(
     device: torch.device,
     layout: PatchLayout,
     reconstruction: bool,
-    lavaflow: bool,
     baseline: str | None = None,
 ) -> None:
-    """Measure one model's latent space, rebuild some tiles, retrieve lava flows.
+    """Measure one model's latent space and rebuild some tiles.
 
     Args:
         config: What the run reads and how it is measured.
@@ -98,31 +89,23 @@ def evaluate_model(
         model: The model as built, on its device.
         device: Where it runs.
         layout: How each instrument it reads is cut into patches.
-        reconstruction: Whether to rebuild and draw the tiles, every part when no
-            part is asked.
-        lavaflow: Whether to run the lava flow retrieval, every part when no part
-            is asked; a part asked alone rebuilds the run's evaluation run, the
-            other parts copied from the old one, which is then deleted.
+        reconstruction: Whether to rebuild and draw the tiles alone, which rebuilds
+            the run's evaluation run, the scores copied from the old one, which is
+            then deleted.
         baseline: Which baseline the model is, as BASELINES names it, kept as built
             and run on its own parts; None for a logged model, its weights loaded.
     """
-    whole = not (reconstruction or lavaflow)
-    settings = config.evaluation.lavaflow
-    name = sharad.LAYOUT.instrument
-    retrieved = settings.build is not None and name in config.model.instruments
+    whole = not reconstruction
     runs = set(PART_STEPS) if baseline is None else BASELINES[baseline].parts
-    alone = {RECONSTRUCTION: reconstruction, LAVAFLOW: lavaflow}
+    alone = {RECONSTRUCTION: reconstruction}
     if refused := [part for part, on in alone.items() if on and part not in runs]:
         raise ValueError(f"the {baseline} baseline cannot run {refused}")
-    if lavaflow and not retrieved:
-        raise ValueError("the lava flow retrieval needs a build and SHARAD")
     workers = requested_read_workers(config, EVALUATION)
     asked = [
         part
         for part, on in (
             (EVALUATION, whole),
             (RECONSTRUCTION, whole or reconstruction),
-            (LAVAFLOW, (whole or lavaflow) and retrieved),
         )
         if on and part in runs
     ]
@@ -183,22 +166,6 @@ def evaluate_model(
             device,
             run,
             run_name,
-        )
-    if LAVAFLOW in kept:
-        log_kept_part(run, *kept[LAVAFLOW], PART_STEPS[LAVAFLOW])
-    if LAVAFLOW in asked:
-        evaluate_lavaflow(
-            model,
-            published_build(
-                config, f"{config.dataset.version}-{settings.build}", "dataset"
-            ),
-            layout.only([name]),
-            config.evaluation.batch_size,
-            settings.qualitative,
-            config.dataset.seed,
-            workers,
-            device,
-            run,
         )
     run.finish()
     if old is not None:

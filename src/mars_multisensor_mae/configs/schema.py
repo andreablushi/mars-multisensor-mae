@@ -157,35 +157,6 @@ class ReconstructionConfig:
 
 
 @dataclass
-class LavaFlowQualitativeConfig:
-    """Which lava flow queries are drawn beside what they retrieve, read by no score.
-
-    Attributes:
-        queries: How many reflector crops are drawn beside what they retrieve.
-        top_k: How many crops each drawn query shows it retrieved.
-        pooling: What the drawn queries are ranked by, "CLS", "GAP" or "GAP-surface".
-    """
-
-    queries: int
-    top_k: int
-    pooling: str
-
-
-@dataclass
-class LavaFlowConfig:
-    """How the SHARAD crops of buried lava flows are retrieved and drawn.
-
-    Attributes:
-        build: The benchmark part the crops and verdicts are read from, published
-            as <version>-<build>/dataset/, or None to skip the retrieval.
-        qualitative: Which queries are drawn beside what they retrieve.
-    """
-
-    build: str | None
-    qualitative: LavaFlowQualitativeConfig
-
-
-@dataclass
 class MOMOConfig:
     """Which MOMO checkpoint the momo baseline reads, and how it places CTX patches.
 
@@ -211,7 +182,6 @@ class EvaluationConfig:
         neighbours: How many neighbours the kNN vote reads.
         rank_tiles: How many training tiles RankMe reads, each cut to the budget.
         reconstruction: Which tiles are rebuilt and drawn, and what is ranged.
-        lavaflow: How the SHARAD crops of buried lava flows are retrieved and drawn.
         momo: Which MOMO checkpoint the momo baseline reads.
     """
 
@@ -220,7 +190,6 @@ class EvaluationConfig:
     neighbours: int
     rank_tiles: int
     reconstruction: ReconstructionConfig
-    lavaflow: LavaFlowConfig
     momo: MOMOConfig
 
 

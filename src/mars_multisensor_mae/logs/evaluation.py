@@ -16,17 +16,14 @@ from mars_multisensor_mae.evaluation.models.metrics import Metrics, Score
 from mars_multisensor_mae.evaluation.models.vectors import TileVectors
 from mars_multisensor_mae.logs.images.attention import attention_image
 from mars_multisensor_mae.logs.images.modality_gap import modality_gap_image
-from mars_multisensor_mae.logs.images.panels import DrawnImage
 from mars_multisensor_mae.logs.images.ranging import ranging_image
-from mars_multisensor_mae.logs.tracker import RESULTS_STEP, artifact_name
+from mars_multisensor_mae.logs.tracker import artifact_name
 
 EVALUATION = "evaluation"
 
 RECONSTRUCTION = "reconstruction"
 
-LAVAFLOW = "lavaflow"
-
-PART_STEPS = {EVALUATION: 0, RECONSTRUCTION: 0, LAVAFLOW: RESULTS_STEP}
+PART_STEPS = {EVALUATION: 0, RECONSTRUCTION: 0}
 
 
 def log_evaluation(
@@ -118,34 +115,6 @@ def log_reconstruction(
     run.log_artifact(artifact)
 
 
-def log_lavaflow(
-    run: Run,
-    scores: Sequence[Score],
-    images: Sequence[DrawnImage],
-) -> None:
-    """Log the lava flow retrieval's mAP and the drawn queries beside what they found.
-
-    Args:
-        run: The tracked run.
-        scores: The reflector queries' mAP per pooling, its view the crops the
-            gallery leaves out.
-        images: Each drawn query's image and caption, logged as qualitative 1 on.
-    """
-    run.summary.update(score_summary(LAVAFLOW, scores))
-    run.log(
-        {
-            f"{LAVAFLOW}/scores": wandb.Table(
-                columns=list(Score._fields), data=[list(score) for score in scores]
-            ),
-            **{
-                f"{LAVAFLOW}/qualitative-{at}": wandb.Image(image, caption=caption)
-                for at, (image, caption) in enumerate(images, 1)
-            },
-        },
-        step=PART_STEPS[LAVAFLOW],
-    )
-
-
 def score_summary(section: str, scores: Sequence[Score]) -> dict[str, float]:
     """Return some scores as run summary values.
 
@@ -169,10 +138,8 @@ def evaluation_part(key: str) -> str:
         key: A history or summary key of an evaluation run.
 
     Returns:
-        part: EVALUATION, RECONSTRUCTION or LAVAFLOW.
+        part: EVALUATION or RECONSTRUCTION.
     """
-    if key.startswith(f"{LAVAFLOW}/"):
-        return LAVAFLOW
     if key.startswith((f"{EVALUATION}/reconstruction/", f"{EVALUATION}/ranging/")):
         return RECONSTRUCTION
     return EVALUATION

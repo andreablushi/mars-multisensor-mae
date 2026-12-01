@@ -13,7 +13,7 @@ from utils.models import built_baseline
 
 from mars_multisensor_mae.configs.load import load_config
 from mars_multisensor_mae.evaluation.baselines import BASELINES
-from mars_multisensor_mae.logs.evaluation import LAVAFLOW, RECONSTRUCTION
+from mars_multisensor_mae.logs.evaluation import RECONSTRUCTION
 from mars_multisensor_mae.logs.tracker import console_logger
 
 if "SLURM_JOB_ID" in os.environ:
@@ -31,7 +31,6 @@ def run_baseline_evaluation(
     run_name: str,
     overrides: list[str] | None = None,
     reconstruction: bool = False,
-    lavaflow: bool = False,
     baseline: str | None = None,
 ) -> None:
     """Measure every baseline, or one, as `scripts/evaluate.py` measures a model.
@@ -41,17 +40,11 @@ def run_baseline_evaluation(
         overrides: What to change in the configs, as dotted keys.
         reconstruction: Whether to rebuild and draw the tiles alone, for the
             baselines that can.
-        lavaflow: Whether to run the lava flow retrieval alone, for the baselines
-            that can.
         baseline: Which baseline alone, as BASELINES names it, every one when None.
     """
     config = load_config(overrides or [])
     build = published_dataset_build(config, config.evaluation.build)
-    alone = {
-        part
-        for part, on in ((RECONSTRUCTION, reconstruction), (LAVAFLOW, lavaflow))
-        if on
-    }
+    alone = {RECONSTRUCTION} if reconstruction else set()
     for name in [baseline] if baseline else BASELINES:
         if baseline is None and not alone <= BASELINES[name].parts:
             log.info("%s skipped: it cannot run %s", name, sorted(alone))
@@ -65,7 +58,6 @@ def run_baseline_evaluation(
             chosen.device,
             chosen.layout,
             reconstruction,
-            lavaflow,
             name,
         )
 

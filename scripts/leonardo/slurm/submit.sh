@@ -13,7 +13,7 @@ set +a
 stage=$1
 run_name=$(printf '%s\n' "${@:2}" | sed -n 's/^run_name=//p')
 test -n "$run_name" -a -f "scripts/leonardo/slurm/$stage.sbatch"
-if [[ " ${*:2} " == *" reconstruction=true "* || " ${*:2} " == *" lavaflow=true "* ]]; then
+if [[ " ${*:2} " == *" reconstruction=true "* ]]; then
     echo "a part asked alone reopens the W&B evaluation run, which no offline job can" >&2
     exit 1
 fi

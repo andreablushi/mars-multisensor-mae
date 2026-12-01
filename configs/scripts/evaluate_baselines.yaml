@@ -8,7 +8,5 @@ defaults:
 run_name: ???
 # Whether only the tiles are rebuilt and drawn, for the baselines that can.
 reconstruction: false
-# Whether only the lava flow retrieval runs, for the baselines that can.
-lavaflow: false
 # The one baseline evaluated, random or momo, every one when null.
 baseline: null

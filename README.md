@@ -19,7 +19,7 @@ git config core.hooksPath .githooks            # ruff runs before a push
 uv run python scripts/train.py <group>/<name> [key=value ...]                 # here
 uv run python scripts/train.py --dh --ref main --evaluate <group>/<name>      # on DigitalHub
 uv run python scripts/evaluate.py --dh --ref main <group>/<name>              # evaluate a logged model
-uv run python scripts/evaluate.py --dh --ref main --lavaflow <group>/<name>   # one part alone
+uv run python scripts/evaluate.py --dh --ref main --reconstruction <group>/<name>   # one part alone
 ```
 
 - The run name names the W&B run and its model `model-<group>.<name>`; `random` evaluates untrained weights.
@@ -56,7 +56,7 @@ squeue --me                                    # the GPU job, then its W&B sync
 
 - Jobs run offline; the sync job uploads their runs to W&B once the GPU job succeeds.
 - The first job of a new patch setup cuts its tiles as it reads them; later jobs reuse them.
-- A part asked alone (`--reconstruction`, `--lavaflow`) runs on DigitalHub only.
+- A part asked alone (`--reconstruction`) runs on DigitalHub only.
 - SLURM logs are in `$WORK/logs`.
 
 ## Requirements
