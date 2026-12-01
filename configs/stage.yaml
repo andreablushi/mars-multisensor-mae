@@ -1,0 +1,19 @@
+# @package _global_
+# What every entry script shares: Hydra writing nothing, and where the stage runs.
+defaults:
+  - override /hydra/job_logging: none
+  - override /hydra/hydra_logging: none
+
+# No output folder, saved config or log file, a sweep's runs included.
+hydra:
+  run:
+    dir: .
+  sweep:
+    dir: .
+    subdir: .
+  output_subdir: null
+
+# Whether the stage is submitted to DigitalHub instead of running here.
+dh: false
+# Branch or tag a DigitalHub job runs.
+ref: main

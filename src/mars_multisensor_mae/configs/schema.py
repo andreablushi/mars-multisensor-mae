@@ -54,6 +54,7 @@ class ModelConfig:
         decoder_dim: How wide a token is in the decoders.
         decoder_heads: How many attention heads the decoders run.
         decoder_depth: How many blocks each decoder stacks.
+        projector_dim: How wide the vector MIM reads is, out of the projector.
     """
 
     instruments: list[str]
@@ -64,6 +65,7 @@ class ModelConfig:
     decoder_dim: int
     decoder_heads: int
     decoder_depth: int
+    projector_dim: int
 
 
 @dataclass
@@ -187,6 +189,21 @@ class LavaFlowConfig:
 
 
 @dataclass
+class MOMOConfig:
+    """Which MOMO checkpoint the momo baseline reads, and how it places CTX patches.
+
+    Attributes:
+        repository: The Hugging Face repository holding MOMO's checkpoints.
+        checkpoint: The checkpoint's path inside it.
+        patch_m: How far one CTX patch runs on the ground, in metres.
+    """
+
+    repository: str
+    checkpoint: str
+    patch_m: float
+
+
+@dataclass
 class EvaluationConfig:
     """What a trained model's latent space is measured over, and how.
 
@@ -198,6 +215,7 @@ class EvaluationConfig:
         rank_tiles: How many training tiles RankMe reads, each cut to the budget.
         reconstruction: Which tiles are rebuilt and drawn, and what is ranged.
         lavaflow: How the SHARAD crops of buried lava flows are retrieved and drawn.
+        momo: Which MOMO checkpoint the momo baseline reads.
     """
 
     build: str
@@ -206,6 +224,7 @@ class EvaluationConfig:
     rank_tiles: int
     reconstruction: ReconstructionConfig
     lavaflow: LavaFlowConfig
+    momo: MOMOConfig
 
 
 @dataclass

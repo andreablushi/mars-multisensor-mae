@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-import argparse
 import os
 import ssl
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
+from dataclasses import fields
 from functools import partial
 
 import digitalhub as dh
 import urllib3.connection
 from dotenv import load_dotenv
+from hydra.core.hydra_config import HydraConfig
+from omegaconf import DictConfig
 
 from mars_multisensor_mae.configs.load import load_config
 from mars_multisensor_mae.configs.paths import ENV_PATH, REPO_ROOT
@@ -48,45 +50,29 @@ def requested_read_workers(config: Config, stage: str) -> int:
     return 2 * int(config.digitalhub.stages[stage].resources["cpu"])
 
 
-def run_stage(
-    stage: str,
-    run: Callable,
-    description: str,
-    flags: Mapping[str, str] | None = None,
-) -> None:
+def run_stage(stage: str, run: Callable, composed: DictConfig) -> None:
     """Run one stage here, or register it from a pushed branch or tag and start it.
 
     Args:
         stage: Which stage, naming its handler, registration and resources.
         run: The handler, which a run here calls the function under.
-        description: What the stage does, shown by --help.
-        flags: The switches the handler takes beside the run name and the overrides,
-            with their help.
+        composed: What Hydra composed, every section and the script's switches.
     """
-    parsed = argparse.ArgumentParser(description=description)
-    parsed.add_argument(
-        "--dh", action="store_true", help="submit to DigitalHub instead of running here"
-    )
-    parsed.add_argument("--ref", default="main", help="branch or tag to run")
-    parsed.add_argument(
-        "run_name",
-        help="what the run is called, naming its model, results and tracked run",
-    )
-    for flag, told in (flags or {}).items():
-        parsed.add_argument(f"--{flag}", action="store_true", help=told)
-    parsed.add_argument(
-        "overrides",
-        nargs="*",
-        help="what to change in the configs, as dotted keys",
-    )
-    arguments = vars(parsed.parse_args())
-    dh_run, ref = arguments.pop("dh"), arguments.pop("ref")
+    sections = {one.name for one in fields(Config)}
+    switches = {key: composed[key] for key in composed if key not in sections}
+    overrides = [
+        one
+        for one in HydraConfig.get().overrides.task
+        if one.lstrip("+~").split("=")[0] not in switches
+    ]
+    dh_run, ref = switches.pop("dh"), switches.pop("ref")
+    arguments = {**switches, "overrides": overrides}
     load_dotenv(ENV_PATH)
     if not dh_run:
         # The platform calls the handler, a run here the function under it.
         run.__wrapped__(**arguments)
         return
-    platform = load_config(arguments["overrides"]).digitalhub
+    platform = load_config(overrides).digitalhub
     asked = platform.stages[stage]
     # The job installs the repository's requirements itself, so no image is built
     function = dh.get_or_create_project(platform.project).new_function(

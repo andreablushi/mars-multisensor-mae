@@ -38,14 +38,14 @@ patchsize:
   CTX: {ground: 16}
   CRISM: {ground: 3}
   MOLA: {ground: 2}
-  SHARAD: {ground: 2, delay: 256}
+  SHARAD: {ground: 2, delay: 64}
 
 # Patches per instrument in a training crop.
 budget:
   CTX: 192
   CRISM: 192
   MOLA: 92
-  SHARAD: 112
+  SHARAD: 448
 
 # Largest budget multiplier drawn per training batch.
 budget_scale: 2

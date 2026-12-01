@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-import argparse
 import os
+import sys
 
-from mars_multisensor_mae.architecture.load import trained_run
-from mars_multisensor_mae.configs.paths import ARTIFACTS_ROOT
+from huggingface_hub import hf_hub_download
+from hydra import compose, initialize_config_dir
+
+from mars_multisensor_mae.configs.paths import ARTIFACTS_ROOT, CONFIGS_ROOT
 from mars_multisensor_mae.configs.schema import Config
+from mars_multisensor_mae.evaluation.baselines import MOMOBaseline
+from mars_multisensor_mae.evaluation.baselines.momo import CHECKPOINT_FOLDER
 from mars_multisensor_mae.logs.tracker import downloaded_artifact
 
 
@@ -25,10 +29,15 @@ def requested_read_workers(config: Config, stage: str) -> int:
 
 
 if __name__ == "__main__":
-    parsed = argparse.ArgumentParser(
-        description="Download the model an offline evaluation reads, on a login node."
-    )
-    parsed.add_argument("run_name", help="what the evaluated run is called")
-    run_name = parsed.parse_args().run_name
-    if trained_run(run_name):
-        downloaded_artifact(run_name, ARTIFACTS_ROOT, "model")
+    stage, *overrides = sys.argv[1:]
+    with initialize_config_dir(str(CONFIGS_ROOT), version_base="1.3"):
+        composed = compose(f"scripts/{stage}", overrides=overrides)
+    if stage == "evaluate":
+        downloaded_artifact(composed.run_name, ARTIFACTS_ROOT, "model")
+    elif composed.baseline in (None, MOMOBaseline.name):
+        settings = composed.evaluation.momo
+        hf_hub_download(
+            settings.repository,
+            settings.checkpoint,
+            local_dir=ARTIFACTS_ROOT / CHECKPOINT_FOLDER,
+        )

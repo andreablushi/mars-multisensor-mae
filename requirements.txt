@@ -238,6 +238,8 @@ rich==15.0.0
     # via mars-multisensor-dataset
 s3transfer==0.19.2
     # via boto3
+safetensors==0.8.0
+    # via timm
 scikit-learn==1.9.1
     # via mars-multisensor-mae
 scipy==1.18.1
@@ -269,8 +271,12 @@ threadpoolctl==3.7.0
     # via scikit-learn
 tifffile==2026.8.23
     # via mars-multisensor-dataset
+timm==1.0.31
+    # via mars-multisensor-mae
 torch @ https://download.pytorch.org/whl/cu126/torch-2.14.0%2Bcu126-cp313-cp313-manylinux_2_28_x86_64.whl
     # via mars-multisensor-mae
+torchvision @ https://download.pytorch.org/whl/cu126/torchvision-0.29.0%2Bcu126-cp313-cp313-manylinux_2_28_x86_64.whl
+    # via timm
 tqdm==4.70.0
     # via
     #   huggingface-hub

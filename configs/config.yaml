@@ -1,0 +1,8 @@
+# The sections every stage reads, each from its own file.
+defaults:
+  - dataset@dataset
+  - model@model
+  - training@training
+  - evaluation@evaluation
+  - digitalhub@digitalhub
+  - _self_

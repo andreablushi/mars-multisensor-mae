@@ -2,23 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 
 import torch
 from torch.utils.data import DataLoader
 
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
-from mars_multisensor_mae.architecture.models.context import Pooling
+from mars_multisensor_mae.configs.schema import TrainingConfig
 from mars_multisensor_mae.training.step import batch_step
 
 
 def validation_terms(
     model: CrossSensorMAE,
     loader: DataLoader,
-    mask_ratio: float,
-    aligned: Sequence[str],
-    pooling: Pooling,
-    temperature: float,
+    training_config: TrainingConfig,
     generators: Mapping[str, torch.Generator],
     device: torch.device,
 ) -> dict[str, float]:
@@ -27,10 +24,7 @@ def validation_terms(
     Args:
         model: The model, on the device.
         loader: The split, in batches.
-        mask_ratio: The share of each instrument's patches hidden from its encoder.
-        aligned: The instruments MIM aligns, none for no MIM.
-        pooling: What MIM aligns of each instrument, its GAP or its CLS.
-        temperature: What MIM divides every cosine by.
+        training_config: The share of patches hidden, and what MIM aligns and how.
         generators: What fixes each instrument's masks, on the device.
         device: Where the model runs.
 
@@ -39,16 +33,7 @@ def validation_terms(
     """
     with torch.no_grad():
         terms = [
-            batch_step(
-                model,
-                batch,
-                mask_ratio,
-                aligned,
-                pooling,
-                temperature,
-                generators,
-                device,
-            )
+            batch_step(model, batch, training_config, generators, device)
             for batch, _ in loader
         ]
     return {

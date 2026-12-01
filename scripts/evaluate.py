@@ -1,19 +1,27 @@
-"""Evaluating one logged model: run here by default, or submitted with --dh."""
+"""Evaluating one logged model: run here by default, or submitted with dh=true."""
 
 from __future__ import annotations
 
 import os
 from dataclasses import asdict
 
+import hydra
+import torch
 from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
 from mars_multisensor_dataset.building.configs import sharad
+from omegaconf import DictConfig
 from utils.models import built_pretrained_model
 
 from mars_multisensor_mae.architecture.load import cross_sensor_mae_with_logged_weights
-from mars_multisensor_mae.architecture.models.context import Pooling
+from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.configs.load import load_config, named_sample
 from mars_multisensor_mae.configs.paths import ARTIFACTS_ROOT, results_directory
+from mars_multisensor_mae.configs.schema import Config
+from mars_multisensor_mae.dataset.models.patch import PatchLayout
+from mars_multisensor_mae.dataset.store import DatasetBuild
+from mars_multisensor_mae.evaluation.baselines import BASELINES
+from mars_multisensor_mae.evaluation.baselines.momo import MOMOBaseline
 from mars_multisensor_mae.evaluation.evaluate import evaluate
 from mars_multisensor_mae.evaluation.lavaflow import evaluate_lavaflow
 from mars_multisensor_mae.evaluation.reconstruct import evaluate_reconstruction
@@ -53,7 +61,7 @@ def run_evaluation(
 
     Args:
         run_name: What the run is called, which names the model read and the
-            tracked run, a last part of "random" measuring the seed's own weights.
+            tracked run.
         overrides: What to change in the configs, as dotted keys.
         reconstruction: Whether to rebuild and draw the tiles, every part when no
             part is asked.
@@ -62,14 +70,52 @@ def run_evaluation(
             other parts copied from the old one, which is then deleted.
     """
     config = load_config(overrides or [])
+    build = published_dataset_build(config, config.evaluation.build)
+    model, device, layout = built_pretrained_model(config, build)
+    evaluate_model(
+        config, build, run_name, model, device, layout, reconstruction, lavaflow
+    )
+
+
+def evaluate_model(
+    config: Config,
+    build: DatasetBuild,
+    run_name: str,
+    model: CrossSensorMAE | MOMOBaseline,
+    device: torch.device,
+    layout: PatchLayout,
+    reconstruction: bool,
+    lavaflow: bool,
+    baseline: str | None = None,
+) -> None:
+    """Measure one model's latent space, rebuild some tiles, retrieve lava flows.
+
+    Args:
+        config: What the run reads and how it is measured.
+        build: The build the labelled tiles are read from.
+        run_name: What the run is called, which names the model read and the
+            tracked run.
+        model: The model as built, on its device.
+        device: Where it runs.
+        layout: How each instrument it reads is cut into patches.
+        reconstruction: Whether to rebuild and draw the tiles, every part when no
+            part is asked.
+        lavaflow: Whether to run the lava flow retrieval, every part when no part
+            is asked; a part asked alone rebuilds the run's evaluation run, the
+            other parts copied from the old one, which is then deleted.
+        baseline: Which baseline the model is, as BASELINES names it, kept as built
+            and run on its own parts; None for a logged model, its weights loaded.
+    """
     whole = not (reconstruction or lavaflow)
     settings = config.evaluation.lavaflow
     name = sharad.LAYOUT.instrument
     retrieved = settings.build is not None and name in config.model.instruments
+    runs = set(PART_STEPS) if baseline is None else BASELINES[baseline].parts
+    alone = {RECONSTRUCTION: reconstruction, LAVAFLOW: lavaflow}
+    if refused := [part for part, on in alone.items() if on and part not in runs]:
+        raise ValueError(f"the {baseline} baseline cannot run {refused}")
     if lavaflow and not retrieved:
         raise ValueError("the lava flow retrieval needs a build and SHARAD")
-    build = published_dataset_build(config, config.evaluation.build)
-    model, device, layout = built_pretrained_model(config, build)
     workers = requested_read_workers(config, EVALUATION)
     asked = [
         part
@@ -78,7 +124,7 @@ def run_evaluation(
             (RECONSTRUCTION, whole or reconstruction),
             (LAVAFLOW, (whole or lavaflow) and retrieved),
         )
-        if on
+        if on and part in runs
     ]
     old = None if whole else tracked_run(run_name, EVALUATION)
     kept = (
@@ -90,13 +136,15 @@ def run_evaluation(
         asdict(config),
         run_name,
         EVALUATION,
-        {"device": str(device)},
+        {"device": str(device), "baseline": baseline},
         spared=old and old.id,
     )
     log.info("evaluating %s on %s", run_name, device)
-    model = cross_sensor_mae_with_logged_weights(
-        model, run, run_name, ARTIFACTS_ROOT
-    ).eval()
+    if baseline is None:
+        model = cross_sensor_mae_with_logged_weights(
+            model, run, run_name, ARTIFACTS_ROOT
+        )
+    model = model.eval()
     if EVALUATION in kept:
         log_kept_part(run, *kept[EVALUATION], PART_STEPS[EVALUATION])
     if whole:
@@ -111,8 +159,7 @@ def run_evaluation(
             model,
             build,
             layout,
-            config.evaluation.batch_size,
-            config.evaluation.neighbours,
+            config.evaluation,
             rank_build,
             rank_tiles,
             config.dataset.budget,
@@ -126,14 +173,12 @@ def run_evaluation(
     if RECONSTRUCTION in kept:
         log_kept_part(run, *kept[RECONSTRUCTION], PART_STEPS[RECONSTRUCTION])
     if RECONSTRUCTION in asked:
-        ranging = config.evaluation.reconstruction.ranging
         evaluate_reconstruction(
             model,
             build,
-            config.evaluation.reconstruction.tiles,
+            config.evaluation.reconstruction,
             layout,
             config.training.masking.mask_ratio,
-            ranging if set(ranging) <= set(config.model.instruments) else [],
             config.dataset.seed,
             device,
             run,
@@ -149,9 +194,7 @@ def run_evaluation(
             ),
             layout.only([name]),
             config.evaluation.batch_size,
-            settings.qualitative.queries,
-            settings.qualitative.top_k,
-            Pooling(settings.qualitative.pooling),
+            settings.qualitative,
             config.dataset.seed,
             workers,
             device,
@@ -162,13 +205,17 @@ def run_evaluation(
         retire_run(old, asked)
 
 
+@hydra.main(
+    config_path="../configs", config_name="scripts/evaluate", version_base="1.3"
+)
+def main(composed: DictConfig) -> None:
+    """Run the stage here or submit it, as the composed switches ask.
+
+    Args:
+        composed: Every section and the script's switches, overrides applied.
+    """
+    run_stage(EVALUATION, run_evaluation, composed)
+
+
 if __name__ == "__main__":
-    run_stage(
-        EVALUATION,
-        run_evaluation,
-        __doc__,
-        {
-            "reconstruction": "rebuild and draw the tiles alone",
-            "lavaflow": "run the lava flow retrieval alone",
-        },
-    )
+    main()

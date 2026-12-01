@@ -15,6 +15,7 @@ from wandb.sdk.wandb_run import Run
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.configs.load import named_sample
+from mars_multisensor_mae.configs.schema import LavaFlowQualitativeConfig
 from mars_multisensor_mae.dataset.loader import tile_loader
 from mars_multisensor_mae.dataset.models.patch import PatchLayout
 from mars_multisensor_mae.dataset.patches import drawn_arrays
@@ -31,9 +32,7 @@ def evaluate_lavaflow(
     build: DatasetBuild,
     layout: PatchLayout,
     batch_size: int,
-    queries: int,
-    top_k: int,
-    pooling: Pooling,
+    qualitative_config: LavaFlowQualitativeConfig,
     seed: int,
     workers: int,
     device: torch.device,
@@ -46,9 +45,8 @@ def evaluate_lavaflow(
         build: The lava flow build, SHARAD crops and their verdicts.
         layout: How SHARAD is cut into patches, and the shape the model reads one in.
         batch_size: How many crops one batch of the vector pass holds.
-        queries: How many reflector crops are drawn beside what they retrieve.
-        top_k: How many crops each drawn query shows it retrieved.
-        pooling: What the drawn queries are ranked by, "CLS", "GAP" or "GAP-surface".
+        qualitative_config: How many reflector crops are drawn beside how many they
+            retrieved, ranked by which pooling.
         seed: What fixes the drawn queries.
         workers: How many processes read crops beside the model.
         device: Where the model runs.
@@ -112,12 +110,18 @@ def evaluate_lavaflow(
         for gallery, hidden in galleries.items()
     ]
     drawn = named_sample(
-        np.flatnonzero(queried).tolist(), queries, seed, "lavaflow/queries"
+        np.flatnonzero(queried).tolist(),
+        qualitative_config.queries,
+        seed,
+        "lavaflow/queries",
     )
-    ranked = np.where(same_track, -np.inf, similarities[pooling])  # (N, N)
+    ranked = np.where(
+        same_track, -np.inf, similarities[Pooling(qualitative_config.pooling)]
+    )  # (N, N)
     images = []
     for query in drawn:
-        retrieved = np.argsort(-ranked[query], kind="stable")[:top_k]
+        order = np.argsort(-ranked[query], kind="stable")
+        retrieved = order[: qualitative_config.top_k]
         shown = [query, *retrieved]
         images.append(
             lavaflow_image(

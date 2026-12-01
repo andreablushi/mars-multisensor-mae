@@ -18,3 +18,7 @@ stages:
     function: evaluate-mae
     profile: 1xv100-shared
     resources: {cpu: "4", mem: 16Gi, disk: 30Gi}
+  baselines:
+    function: evaluate-baselines
+    profile: ${digitalhub.stages.evaluation.profile}
+    resources: ${digitalhub.stages.evaluation.resources}

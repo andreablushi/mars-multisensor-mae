@@ -39,7 +39,7 @@ def mutual_information_maximization_losses(
     """Return CSMAE's mutual information maximization loss, an NT-Xent, of every pair.
 
     Args:
-        pooled: Each instrument's tile vector as one unit vector. (B, D)
+        pooled: Each instrument's projected tile vector as one unit vector. (B, P)
         aligned: The instruments aligned, each pair its own term.
         temperature: What every cosine is divided by.
 

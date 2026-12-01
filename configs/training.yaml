@@ -1,12 +1,12 @@
-# 50 passes over the training tiles, in batches of 128.
-num_epochs: 50
+# 100 passes over the training tiles, in batches of 128.
+num_epochs: 100
 # Steps in one epoch, a validation after each.
 steps_per_epoch: 536
 batch_size: 128
 learning_rate: 0.0001
 weight_decay: 0.05
 # A fifteenth of the steps in warmup before the cosine decay.
-warmup_steps: 1787
+warmup_steps: 3573
 # Norm every step's gradient is clipped to.
 max_grad_norm: 10.0
 
@@ -21,7 +21,7 @@ masking:
 contrastive:
   pooling: GAP
   instruments: ${model.instruments}
-  temperature: 0.5
+  temperature: 0.2
 
 # Whether the decoders read the acquisition angles the dataset lists.
 acquisition: true

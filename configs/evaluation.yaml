@@ -46,3 +46,13 @@ lavaflow:
     top_k: 5
     # Pooling the drawn queries are ranked by, CLS, GAP or GAP-surface.
     pooling: GAP-surface
+
+# MOMO (Purohit et al. CVPR 2026), the pretrained baseline run with --baseline momo,
+# reading CTX alone.
+momo:
+  # Hugging Face repository holding MOMO's checkpoints.
+  repository: Mirali33/MOMO
+  # Checkpoint read, the merged ViT-B.
+  checkpoint: vit-b-16/momo.pth
+  # Ground side of one CTX patch in metres, 16 pixels of 48 m.
+  patch_m: 768

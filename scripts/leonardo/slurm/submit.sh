@@ -1,7 +1,8 @@
 #!/bin/bash
 # Submits one stage from a Leonardo login node:
-#   scripts/leonardo/slurm/submit.sh <train|evaluate> <group>/<name> [flags] [key=value ...]
-# Downloads here the model an evaluation reads, queues the offline GPU job, then the
+#   scripts/leonardo/slurm/submit.sh <train|evaluate> run_name=<group>/<name> [key=value ...]
+#   scripts/leonardo/slurm/submit.sh evaluate_baselines run_name=<group> [baseline=x] [key=value ...]
+# Downloads here the model an evaluation reads, or MOMO's checkpoint, queues the offline GPU job, then the
 # sync job on lrd_all_serial once it succeeds. Everything the jobs write sits in one
 # folder under $WORK/jobs, removed by the sync; SLURM logs go to $WORK/logs.
 set -euo pipefail
@@ -10,9 +11,9 @@ set -a
 source .env
 set +a
 stage=$1
-run_name=$2
-test -f "scripts/leonardo/slurm/$stage.sbatch"
-if [[ " ${*:3} " == *" --reconstruction "* || " ${*:3} " == *" --lavaflow "* ]]; then
+run_name=$(printf '%s\n' "${@:2}" | sed -n 's/^run_name=//p')
+test -n "$run_name" -a -f "scripts/leonardo/slurm/$stage.sbatch"
+if [[ " ${*:2} " == *" reconstruction=true "* || " ${*:2} " == *" lavaflow=true "* ]]; then
     echo "a part asked alone reopens the W&B evaluation run, which no offline job can" >&2
     exit 1
 fi
@@ -25,8 +26,8 @@ export WANDB_DIR=$MAE_OUTPUT_ROOT
 export WANDB_DATA_DIR=$MAE_OUTPUT_ROOT/wandb-data
 export WANDB_CACHE_DIR=$MAE_OUTPUT_ROOT/wandb-cache
 trap 'rm -rf "$MAE_OUTPUT_ROOT"' ERR
-if [[ $stage == evaluate ]]; then
-    "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/leonardo/submit.py "$run_name"
+if [[ $stage == evaluate* ]]; then
+    "$UV_PROJECT_ENVIRONMENT/bin/python" scripts/leonardo/submit.py "$stage" "${@:2}"
 fi
 logs=$WORK/logs/%x-%j.out
 job=$(sbatch --parsable --job-name="$stage-$flat" --output="$logs" "scripts/leonardo/slurm/$stage.sbatch" "${@:2}")

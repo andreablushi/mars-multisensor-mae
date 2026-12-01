@@ -1,4 +1,4 @@
-"""Training one run: run here by default, or submitted with --dh."""
+"""Training one run: run here by default, or submitted with dh=true."""
 
 from __future__ import annotations
 
@@ -6,13 +6,14 @@ import os
 import shutil
 from dataclasses import asdict
 
+import hydra
 from dhub.submit import run_stage
 from digitalhub_runtime_python import handler
 from evaluate import run_evaluation
+from omegaconf import DictConfig
 from torch.utils.data import random_split
 from utils.models import built_pretrained_model
 
-from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.configs.load import load_config, named_generator
 from mars_multisensor_mae.logs.tracker import (
     TRAINING,
@@ -75,24 +76,9 @@ def run_training(
         training,
         validation,
         layout,
-        config.dataset.budget,
-        config.dataset.budget_scale,
-        config.training.batch_size,
+        config.dataset,
+        config.training,
         workers,
-        config.training.num_epochs,
-        config.training.steps_per_epoch,
-        config.training.learning_rate,
-        config.training.weight_decay,
-        config.training.warmup_steps,
-        config.training.max_grad_norm,
-        config.training.masking.mask_ratio,
-        config.training.contrastive.instruments,
-        Pooling(config.training.contrastive.pooling),
-        config.training.contrastive.temperature,
-        config.training.checkpoints,
-        config.training.activation_checkpointing,
-        config.training.compile,
-        config.dataset.seed,
         device,
         run,
         asdict(config),
@@ -104,10 +90,15 @@ def run_training(
         run_evaluation.__wrapped__(run_name, overrides)
 
 
+@hydra.main(config_path="../configs", config_name="scripts/train", version_base="1.3")
+def main(composed: DictConfig) -> None:
+    """Run the stage here or submit it, as the composed switches ask.
+
+    Args:
+        composed: Every section and the script's switches, overrides applied.
+    """
+    run_stage(TRAINING, run_training, composed)
+
+
 if __name__ == "__main__":
-    run_stage(
-        TRAINING,
-        run_training,
-        __doc__,
-        {"evaluate": "evaluate the model once trained"},
-    )
+    main()
