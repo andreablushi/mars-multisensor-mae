@@ -39,7 +39,7 @@ def cut_tile_patches(
     read: dict[str, list[Patch]] = {}
     for name, lengths in layout.shapes.items():
         held: list[Patch] = []
-        for record in rows[name]:
+        for observed, record in enumerate(rows[name]):
             observation = build.read_observation(record.path)
             axes = observation.axes
             angles = np.array(
@@ -100,6 +100,7 @@ def cut_tile_patches(
                         east_m=east_m,
                         delay=delay,
                         cell=cell,
+                        observation=observed,
                     )
                 )
         read[name] = held
@@ -121,9 +122,9 @@ def drawn_arrays(
         layout: How each instrument is cut into patches, the instrument among them.
 
     Returns:
-        arrays: Their patches as InstrumentPatches names them, plus "cell", the
-            z-scores' "clip", "mean" and "std", "spacing", "observation" and
-            "identifier".
+        arrays: Their patches as InstrumentPatches names them, "observation" counted
+            over the rows, plus "cell", the z-scores' "clip", "mean" and "std",
+            "spacing" and "identifier".
     """
     alone = layout.only([name])
     read = [cut_tile_patches({name: [row]}, build, alone)[name] for row in rows]

@@ -29,6 +29,7 @@ class Patch:
         delay: Which row of the radargram window the patch centre sounds at, its
             own cut for a sounder and the areoid row for the rest.
         cell: Where the patch sits on its observation's grid of patches, per axis.
+        observation: Which of the tile's observations of its instrument it is cut from.
     """
 
     values: np.ndarray
@@ -39,6 +40,7 @@ class Patch:
     east_m: np.float32
     delay: float
     cell: tuple[int, ...]
+    observation: int
 
 
 class InstrumentPatches(NamedTuple):
@@ -52,6 +54,7 @@ class InstrumentPatches(NamedTuple):
         acquisition: The acquisition angles of each patch's observation, in degrees,
             or nothing. (N, A)
         position: The patch centre, east and north in metres, delay in rows. (N, 3)
+        observation: Which of the tile's observations each patch is cut from. (N,)
     """
 
     values: np.ndarray
@@ -59,6 +62,7 @@ class InstrumentPatches(NamedTuple):
     condition: np.ndarray
     acquisition: np.ndarray
     position: np.ndarray
+    observation: np.ndarray
 
     @classmethod
     def stacked(
@@ -101,6 +105,7 @@ class InstrumentPatches(NamedTuple):
             position=np.array(
                 [[one.east_m, one.north_m, one.delay] for one in patches], np.float32
             ).reshape(-1, 3),
+            observation=np.array([one.observation for one in patches], np.int64),
         )
 
 

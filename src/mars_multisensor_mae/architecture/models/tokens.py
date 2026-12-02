@@ -19,6 +19,7 @@ class Tokens(NamedTuple):
         acquisition: The acquisition angles of each patch's observation, in degrees,
             or nothing. (B, K, A)
         position: The patch centre, east and north in metres, delay in rows. (B, K, 3)
+        observation: Which of the tile's observations each patch is cut from. (B, K)
     """
 
     values: Tensor
@@ -26,6 +27,7 @@ class Tokens(NamedTuple):
     condition: Tensor
     acquisition: Tensor
     position: Tensor
+    observation: Tensor
 
     @property
     def present(self) -> Tensor:

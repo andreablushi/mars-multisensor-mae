@@ -84,6 +84,7 @@ def read_cached_tile(
                 sorted(size.items()),
                 build.acquisition[name],
                 build.sharad_atmosphere_cropping and name == sharad.LAYOUT.instrument,
+                InstrumentPatches._fields,
             ),
             PurePosixPath(rows[name][0].path).parts[0],
         )
