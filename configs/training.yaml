@@ -27,6 +27,9 @@ contrastive:
 acquisition: true
 # Whether the encoders read them too; false conditions the decoders alone, as AlphaEarth.
 acquisition_in_encoders: true
+# Chance that one tile's angles of one instrument are hidden in a training step
+# (Copernicus-FM, AlphaEarth).
+acquisition_dropout: 0.0
 
 # Checkpoint folder.
 checkpoints: checkpoints

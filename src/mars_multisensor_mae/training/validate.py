@@ -33,7 +33,7 @@ def validation_terms(
     """
     with torch.no_grad():
         terms = [
-            batch_step(model, batch, training_config, generators, device)
+            batch_step(model, batch, training_config, generators, {}, device)
             for batch, _ in loader
         ]
     return {

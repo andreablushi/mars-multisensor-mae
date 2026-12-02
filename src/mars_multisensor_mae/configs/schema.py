@@ -109,6 +109,8 @@ class TrainingConfig:
         acquisition: Whether the decoders read the acquisition angles.
         acquisition_in_encoders: Whether the encoders read them too, when the
             decoders do.
+        acquisition_dropout: The chance that one tile's angles of one instrument are
+            hidden from the model in a training step.
         checkpoints: Where checkpoints are written, relative to the repository.
         seed: What the model's initial weights and masks are drawn from, the
             dataset's seed unless a seed run sets its own.
@@ -128,6 +130,7 @@ class TrainingConfig:
     contrastive: ContrastiveConfig
     acquisition: bool
     acquisition_in_encoders: bool
+    acquisition_dropout: float
     checkpoints: str
     seed: int
     activation_checkpointing: bool = True

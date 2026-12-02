@@ -12,7 +12,7 @@ from torch.nn.utils import clip_grad_norm_
 from wandb.sdk.wandb_run import Run
 
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
-from mars_multisensor_mae.configs.load import mask_generators
+from mars_multisensor_mae.configs.load import mask_generators, named_generator
 from mars_multisensor_mae.configs.paths import checkpoint_path
 from mars_multisensor_mae.configs.schema import DatasetConfig, TrainingConfig
 from mars_multisensor_mae.dataset.loader import tile_loader
@@ -102,6 +102,10 @@ def train(
     optimizer, scheduler = optimizer_and_schedule(model, training_config, num_steps)
     scaler = torch.amp.GradScaler(device.type)
     generators = mask_generators(model.encoders, seed, device)
+    dropout_generators = {
+        name: named_generator(seed, f"acquisition-dropout/{name}", device)
+        for name in model.encoders
+    }
     started = time.perf_counter()
     batches = chain.from_iterable(repeat(training))
     for epoch in range(num_epochs):
@@ -111,7 +115,9 @@ def train(
         ):
             batch, identities = next(batches)
             optimizer.zero_grad()
-            terms = batch_step(stepped, batch, training_config, generators, device)
+            terms = batch_step(
+                stepped, batch, training_config, generators, dropout_generators, device
+            )
             scaler.scale(terms["loss"]).backward()
             scaler.unscale_(optimizer)
             # Stabilize training against exploding gradients
