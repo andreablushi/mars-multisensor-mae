@@ -27,7 +27,7 @@ class CrossSensorMAE(nn.Module):
             beside its own tokens, so the UMR loss trains it.
         decoders: One decoder per instrument, writing its patches back from the tokens.
         projector: The 2-layer MLP, shared by every instrument, from a tile vector to
-            the vector MIM reads.
+            the vector MIM reads, or the identity when there is none.
     """
 
     def __init__(
@@ -83,10 +83,14 @@ class CrossSensorMAE(nn.Module):
                     model_config.decoder_depth,
                 )
         with named_rng(seed, "projector"):
-            self.projector = nn.Sequential(
-                nn.Linear(dim, dim),
-                nn.GELU(),
-                nn.Linear(dim, model_config.projector_dim),
+            self.projector = (
+                nn.Sequential(
+                    nn.Linear(dim, dim),
+                    nn.GELU(),
+                    nn.Linear(dim, model_config.projector_dim),
+                )
+                if model_config.projector_dim
+                else nn.Identity()
             )
 
     def embed_tokens(
