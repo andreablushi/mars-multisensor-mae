@@ -5,6 +5,9 @@ from __future__ import annotations
 from torch import Tensor, nn
 from torch.nn import functional
 
+from mars_multisensor_mae.architecture.components.acquisition_conditioning import (
+    AcquisitionEncoding,
+)
 from mars_multisensor_mae.architecture.components.crossencoder import CrossSensorEncoder
 from mars_multisensor_mae.architecture.components.decoder import Decoder
 from mars_multisensor_mae.architecture.components.encoder import Encoder
@@ -36,6 +39,8 @@ class CrossSensorMAE(nn.Module):
         conditions: dict[str, int],
         acquired: dict[str, int],
         acquired_in_encoders: bool,
+        acquisition_encoding: AcquisitionEncoding,
+        acquisition_frequencies: int,
         model_config: ModelConfig,
         seed: int,
     ) -> None:
@@ -48,6 +53,9 @@ class CrossSensorMAE(nn.Module):
             acquired: How many acquisition angles each instrument's decoder reads
                 each patch with.
             acquired_in_encoders: Whether each encoder reads them too.
+            acquisition_encoding: How the angles become the offset added to a token.
+            acquisition_frequencies: How many multiples of each angle a Fourier
+                encoding reads.
             model_config: How wide and deep each part is.
             seed: What every part's starting weights are drawn from, so a part
                 starts the same in every setup that has it.
@@ -69,6 +77,8 @@ class CrossSensorMAE(nn.Module):
                     shape,
                     conditions[name],
                     acquired[name] if acquired_in_encoders else 0,
+                    acquisition_encoding,
+                    acquisition_frequencies,
                     dim,
                     model_config.encoder_heads,
                     model_config.encoder_depth,
@@ -77,6 +87,8 @@ class CrossSensorMAE(nn.Module):
                 self.decoders[name] = Decoder(
                     shape,
                     acquired[name],
+                    acquisition_encoding,
+                    acquisition_frequencies,
                     dim,
                     model_config.decoder_dim,
                     model_config.decoder_heads,

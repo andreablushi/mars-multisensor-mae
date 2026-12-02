@@ -10,6 +10,7 @@ from torch.utils.checkpoint import checkpoint
 
 from mars_multisensor_mae.architecture.components.acquisition_conditioning import (
     AcquisitionConditioning,
+    AcquisitionEncoding,
 )
 from mars_multisensor_mae.architecture.components.transformer import Transformer
 from mars_multisensor_mae.architecture.models.context import Context
@@ -33,6 +34,8 @@ class Decoder(nn.Module):
         self,
         shape: tuple[int, ...],
         acquired: int,
+        encoding: AcquisitionEncoding,
+        frequencies: int,
         shared: int,
         dim: int,
         heads: int,
@@ -43,6 +46,8 @@ class Decoder(nn.Module):
         Args:
             shape: The shape of one patch of the instrument.
             acquired: How many acquisition angles each patch carries.
+            encoding: How the angles become the offset added to a query.
+            frequencies: How many multiples of each angle a Fourier encoding reads.
             shared: The width the cross-sensor encoder hands tokens at.
             dim: The decoder's token width.
             heads: How many attention heads each block runs.
@@ -64,7 +69,11 @@ class Decoder(nn.Module):
         # Start by predicting zero, the dataset's mean after standardisation
         nn.init.zeros_(self.predict.weight)
         nn.init.zeros_(self.predict.bias)
-        self.acquisition = AcquisitionConditioning(acquired, dim) if acquired else None
+        self.acquisition = (
+            AcquisitionConditioning(acquired, dim, encoding, frequencies)
+            if acquired
+            else None
+        )
         self.checkpointed = True
 
     def forward(

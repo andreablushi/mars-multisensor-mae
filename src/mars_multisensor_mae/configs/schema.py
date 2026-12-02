@@ -109,6 +109,10 @@ class TrainingConfig:
         acquisition: Whether the decoders read the acquisition angles.
         acquisition_in_encoders: Whether the encoders read them too, when the
             decoders do.
+        acquisition_encoding: How the angles become the offset added to a token,
+            "linear" or "fourier".
+        acquisition_frequencies: How many multiples of each angle a Fourier encoding
+            reads.
         checkpoints: Where checkpoints are written, relative to the repository.
         seed: What the model's initial weights and masks are drawn from, the
             dataset's seed unless a seed run sets its own.
@@ -128,6 +132,8 @@ class TrainingConfig:
     contrastive: ContrastiveConfig
     acquisition: bool
     acquisition_in_encoders: bool
+    acquisition_encoding: str
+    acquisition_frequencies: int
     checkpoints: str
     seed: int
     activation_checkpointing: bool = True

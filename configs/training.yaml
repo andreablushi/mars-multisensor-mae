@@ -27,6 +27,12 @@ contrastive:
 acquisition: true
 # Whether the encoders read them too; false conditions the decoders alone, as AlphaEarth.
 acquisition_in_encoders: true
+# How the angles become the offset added to a token: linear, one map of each angle's
+# sine and cosine; fourier, the sines and cosines of its first multiples through a
+# 2-layer MLP, a learned stand-in for a missing angle (Copernicus-FM).
+acquisition_encoding: linear
+# Multiples of each angle a fourier encoding reads.
+acquisition_frequencies: 4
 
 # Checkpoint folder.
 checkpoints: checkpoints

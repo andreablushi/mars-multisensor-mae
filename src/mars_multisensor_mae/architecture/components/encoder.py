@@ -10,6 +10,7 @@ from torch.utils.checkpoint import checkpoint
 
 from mars_multisensor_mae.architecture.components.acquisition_conditioning import (
     AcquisitionConditioning,
+    AcquisitionEncoding,
 )
 from mars_multisensor_mae.architecture.components.cluttergram_conditioning import (
     CluttergramConditioning,
@@ -36,6 +37,8 @@ class Encoder(nn.Module):
         shape: tuple[int, ...],
         condition: int,
         acquired: int,
+        encoding: AcquisitionEncoding,
+        frequencies: int,
         dim: int,
         heads: int,
         depth: int,
@@ -46,6 +49,8 @@ class Encoder(nn.Module):
             shape: The shape of one patch of the instrument.
             condition: How many values each patch is conditioned on.
             acquired: How many acquisition angles each patch carries.
+            encoding: How the angles become the offset added to a token.
+            frequencies: How many multiples of each angle a Fourier encoding reads.
             dim: The token width.
             heads: How many attention heads each block runs.
             depth: How many blocks are stacked.
@@ -61,7 +66,11 @@ class Encoder(nn.Module):
         self.conditioning = (
             CluttergramConditioning(condition, dim) if condition else None
         )
-        self.acquisition = AcquisitionConditioning(acquired, dim) if acquired else None
+        self.acquisition = (
+            AcquisitionConditioning(acquired, dim, encoding, frequencies)
+            if acquired
+            else None
+        )
         self.checkpointed = True
 
     def forward(self, patches: Tokens, readable: Tensor, position: Tensor) -> Tensor:
