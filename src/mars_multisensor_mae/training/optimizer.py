@@ -31,41 +31,33 @@ def cosine_warmup_share(step: int, warmup_steps: int, num_steps: int) -> float:
     return 0.5 * (1 + math.cos(math.pi * progress))
 
 
-def layer_decay_groups(
-    layers: Sequence[Iterable[nn.Parameter]],
-    learning_rate: float,
-    weight_decay: float,
-    layer_decay: float = 1.0,
+def decayed_parameter_groups(
+    parameters: Iterable[nn.Parameter], learning_rate: float, weight_decay: float
 ) -> list[dict[str, object]]:
-    """Return AdamW's groups over some layers, each layer's rate decayed from the last.
+    """Return AdamW's groups over some parameters at one rate, matrices alone decayed.
 
     Args:
-        layers: Each layer's parameters, from the input to the output.
-        learning_rate: The last layer's peak learning rate.
+        parameters: The parameters trained at this rate.
+        learning_rate: Their peak learning rate.
         weight_decay: The AdamW weight decay of every matrix.
-        layer_decay: What each layer's rate is multiplied by against the next one's.
 
     Returns:
-        groups: Each layer's matrices and the rest, each a group when it holds a
-            parameter.
+        groups: The matrices and the rest, each a group when it holds a parameter.
     """
-    groups = []
-    for depth, parameters in enumerate(layers):
-        held = list(parameters)
-        rate = learning_rate * layer_decay ** (len(layers) - 1 - depth)
-        # Biases, norms and learned vectors are not decayed, as MAE leaves them
-        groups += [
-            {
-                "params": [one for one in held if one.ndim > 1],
-                "lr": rate,
-                "weight_decay": weight_decay,
-            },
-            {
-                "params": [one for one in held if one.ndim <= 1],
-                "lr": rate,
-                "weight_decay": 0.0,
-            },
-        ]
+    # Biases, norms and learned vectors are not decayed, as MAE leaves them
+    held = list(parameters)
+    groups = [
+        {
+            "params": [one for one in held if one.ndim > 1],
+            "lr": learning_rate,
+            "weight_decay": weight_decay,
+        },
+        {
+            "params": [one for one in held if one.ndim <= 1],
+            "lr": learning_rate,
+            "weight_decay": 0.0,
+        },
+    ]
     return [group for group in groups if group["params"]]
 
 
@@ -114,8 +106,8 @@ def optimizer_and_schedule(
         scheduler: The warmup and cosine decay the optimizer's rate follows.
     """
     return grouped_optimizer_and_schedule(
-        layer_decay_groups(
-            [model.parameters()],
+        decayed_parameter_groups(
+            model.parameters(),
             training_config.learning_rate,
             training_config.weight_decay,
         ),
