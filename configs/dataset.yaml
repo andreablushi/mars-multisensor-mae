@@ -20,8 +20,8 @@ clip:
 # Whether SHARAD is cropped to the rows below its atmosphere before it is patched.
 sharad_atmosphere_cropping: true
 
-# Acquisition angles each instrument's encoder and decoder read when training turns
-# them on, of incidence_deg, emission_deg, phase_deg, solar_longitude_deg and
+# Acquisition angles each instrument's encoder and decoder read when the model encodes
+# them, of incidence_deg, emission_deg, phase_deg, solar_longitude_deg and
 # solar_azimuth_deg.
 acquisition:
   CTX: [incidence_deg, emission_deg, phase_deg, solar_longitude_deg, solar_azimuth_deg]

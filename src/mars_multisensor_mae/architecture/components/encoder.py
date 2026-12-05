@@ -8,12 +8,11 @@ import torch
 from torch import Tensor, nn
 from torch.utils.checkpoint import checkpoint
 
-from mars_multisensor_mae.architecture.components.acquisition_conditioning import (
-    AcquisitionConditioning,
+from mars_multisensor_mae.architecture.components.acquisition_encoding import (
     AcquisitionEncoding,
 )
-from mars_multisensor_mae.architecture.components.cluttergram_conditioning import (
-    CluttergramConditioning,
+from mars_multisensor_mae.architecture.components.cluttergram_encoding import (
+    CluttergramEncoding,
 )
 from mars_multisensor_mae.architecture.components.transformer import Transformer
 from mars_multisensor_mae.architecture.models.tokens import Tokens
@@ -24,7 +23,7 @@ class Encoder(nn.Module):
 
     Attributes:
         embed: From every sample of a patch to a token.
-        conditioning: What tells a token its patch's condition, or None.
+        cluttergram: What tells a token its patch's cluttergram, or None.
         acquisition: What tells a token how its patch was acquired, or None.
         cls: The token that leads every sequence and gathers it. (D)
         blocks: The transformer.
@@ -35,10 +34,8 @@ class Encoder(nn.Module):
     def __init__(
         self,
         shape: tuple[int, ...],
-        condition: int,
+        cluttergram: int,
         acquired: int,
-        encoding: AcquisitionEncoding,
-        frequencies: int,
         dim: int,
         heads: int,
         depth: int,
@@ -47,10 +44,10 @@ class Encoder(nn.Module):
 
         Args:
             shape: The shape of one patch of the instrument.
-            condition: How many values each patch is conditioned on.
-            acquired: How many acquisition angles each patch carries.
-            encoding: How the angles become the offset added to a token.
-            frequencies: How many multiples of each angle a Fourier encoding reads.
+            cluttergram: How many cluttergram values each patch carries, 0 for none
+                read.
+            acquired: How many acquisition angles each patch carries, 0 for none
+                read.
             dim: The token width.
             heads: How many attention heads each block runs.
             depth: How many blocks are stacked.
@@ -63,14 +60,10 @@ class Encoder(nn.Module):
         nn.init.normal_(self.cls, std=0.02)
         # The transformer the instrument's patch tokens attend over each other in
         self.blocks = Transformer(dim, heads, depth)
-        self.conditioning = (
-            CluttergramConditioning(condition, dim) if condition else None
+        self.cluttergram = (
+            CluttergramEncoding(cluttergram, dim) if cluttergram else None
         )
-        self.acquisition = (
-            AcquisitionConditioning(acquired, dim, encoding, frequencies)
-            if acquired
-            else None
-        )
+        self.acquisition = AcquisitionEncoding(acquired, dim) if acquired else None
         self.checkpointed = True
 
     def forward(self, patches: Tokens, readable: Tensor, position: Tensor) -> Tensor:
@@ -88,8 +81,8 @@ class Encoder(nn.Module):
         # One token per patch, from its measured samples and its condition
         read = (patches.values * patches.measured).flatten(2)  # (B, K, prod P)
         keys = self.embed(read)  # (B, K, D)
-        if self.conditioning is not None:
-            keys = self.conditioning(keys, patches.condition)
+        if self.cluttergram is not None:
+            keys = self.cluttergram(keys, patches.condition)
         if self.acquisition is not None:
             keys = self.acquisition(keys, patches.acquisition)
         keys = torch.cat([self.cls.expand(len(keys), 1, -1), keys], 1)  # (B, 1 + K, D)

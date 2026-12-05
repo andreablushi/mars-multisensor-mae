@@ -14,3 +14,9 @@ decoder_depth: 4
 
 # MIM projector, a 2-layer MLP encoder_dim wide inside, from the tile vector to the vector MIM reads; null for none.
 projector_dim: 128
+
+# Parts whose tokens add their patch's acquisition angles, Fourier encoded
+# (Copernicus-FM), of encoder and decoder; [] for none, [decoder] as AlphaEarth.
+acquisition_encoding: [encoder, decoder]
+# Whether SHARAD encoder tokens add their patch's cluttergram.
+cluttergram_encoding: true

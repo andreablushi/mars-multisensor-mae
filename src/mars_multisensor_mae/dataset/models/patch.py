@@ -23,7 +23,7 @@ class Patch:
         condition: What the model reads beside the values, flattened, as stored: the
             cluttergram for SHARAD, else nothing.
         acquisition: The acquisition angles of its observation the model reads, in
-            degrees, NaN where the index holds none.
+            degrees.
         north_m: How far north of the tile centre the patch centre sits, in metres.
         east_m: How far east of it, in metres.
         delay: Which row of the radargram window the patch centre sounds at, its

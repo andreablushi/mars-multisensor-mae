@@ -10,9 +10,6 @@ import torch
 from mars_multisensor_dataset.building.configs import sharad
 from wandb.sdk.wandb_run import Run
 
-from mars_multisensor_mae.architecture.components.acquisition_conditioning import (
-    AcquisitionEncoding,
-)
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.configs.schema import ModelConfig
 from mars_multisensor_mae.dataset.models.patch import PatchLayout
@@ -26,22 +23,15 @@ def built_cross_sensor_mae(
     build: DatasetBuild,
     model_config: ModelConfig,
     patchsize: Mapping[str, Mapping[str, int]],
-    acquisition_in_encoders: bool,
-    acquisition_encoding: AcquisitionEncoding,
-    acquisition_frequencies: int,
     seed: int,
 ) -> tuple[CrossSensorMAE, torch.device, PatchLayout]:
     """Return the model a build's patch layout settles, on the GPU when there is one.
 
     Args:
         build: The build whose instruments settle the patch layout.
-        model_config: The instruments whose patches become tokens, and how wide and
-            deep each part is.
+        model_config: The instruments whose patches become tokens, how wide and
+            deep each part is, and which parts read the cluttergram and the angles.
         patchsize: A patch's extent per axis, keyed by instrument.
-        acquisition_in_encoders: Whether the encoders read the acquisition angles.
-        acquisition_encoding: How the angles become the offset added to a token.
-        acquisition_frequencies: How many multiples of each angle a Fourier encoding
-            reads.
         seed: What fixes every part's initial weights.
 
     Returns:
@@ -64,9 +54,6 @@ def built_cross_sensor_mae(
             for name, shape in shapes.items()
         },
         {name: len(build.acquisition[name]) for name in shapes},
-        acquisition_in_encoders,
-        acquisition_encoding,
-        acquisition_frequencies,
         model_config,
         seed,
     ).to(device)

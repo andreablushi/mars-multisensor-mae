@@ -46,6 +46,10 @@ def cut_tile_patches(
                 [getattr(record.acquisition, one) for one in build.acquisition[name]],
                 np.float32,
             )
+            if np.isnan(angles).any():
+                raise ValueError(
+                    f"{record.path} lacks an angle of {build.acquisition[name]}"
+                )
             counts = tuple(
                 length // patch
                 for length, patch in zip(observation.values.shape, lengths, strict=True)

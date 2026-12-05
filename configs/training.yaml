@@ -17,22 +17,13 @@ masking:
   # Share of each instrument's patches hidden.
   mask_ratio: 0.5
 
-# CSMAE's MIM between instruments, pooled by GAP or CLS; no instruments, no MIM.
+# CSMAE's MIM between instruments, pooled by GAP or CLS.
 contrastive:
+  # Whether MIM runs.
+  enabled: true
   pooling: GAP
   instruments: ${model.instruments}
   temperature: 0.2
-
-# Whether the decoders read the acquisition angles the dataset lists.
-acquisition: true
-# Whether the encoders read them too; false conditions the decoders alone, as AlphaEarth.
-acquisition_in_encoders: true
-# How the angles become the offset added to a token: linear, one map of each angle's
-# sine and cosine; fourier, the sines and cosines of its first multiples through a
-# 2-layer MLP, a learned stand-in for a missing angle (Copernicus-FM).
-acquisition_encoding: linear
-# Multiples of each angle a fourier encoding reads.
-acquisition_frequencies: 4
 
 # Checkpoint folder.
 checkpoints: checkpoints
