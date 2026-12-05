@@ -5,8 +5,8 @@ from __future__ import annotations
 from torch import Tensor, nn
 from torch.nn import functional
 
-from mars_multisensor_mae.architecture.components.acquisition_conditioning import (
-    AcquisitionEncoding,
+from mars_multisensor_mae.architecture.components.acquisition_encoding import (
+    AcquisitionPart,
 )
 from mars_multisensor_mae.architecture.components.crossencoder import CrossSensorEncoder
 from mars_multisensor_mae.architecture.components.decoder import Decoder
@@ -36,11 +36,8 @@ class CrossSensorMAE(nn.Module):
     def __init__(
         self,
         shapes: dict[str, tuple[int, ...]],
-        conditions: dict[str, int],
+        cluttergrams: dict[str, int],
         acquired: dict[str, int],
-        acquired_in_encoders: bool,
-        acquisition_encoding: AcquisitionEncoding,
-        acquisition_frequencies: int,
         model_config: ModelConfig,
         seed: int,
     ) -> None:
@@ -48,20 +45,20 @@ class CrossSensorMAE(nn.Module):
 
         Args:
             shapes: The shape of one patch of each instrument, keyed as ODE names it.
-            conditions: How many values each instrument's encoder reads its patches
-                conditioned on.
-            acquired: How many acquisition angles each instrument's decoder reads
-                each patch with.
-            acquired_in_encoders: Whether each encoder reads them too.
-            acquisition_encoding: How the angles become the offset added to a token.
-            acquisition_frequencies: How many multiples of each angle a Fourier
-                encoding reads.
-            model_config: How wide and deep each part is.
+            cluttergrams: How many cluttergram values each instrument's patches
+                carry.
+            acquired: How many acquisition angles each instrument's patches carry.
+            model_config: How wide and deep each part is, and which parts read the
+                cluttergram and the acquisition angles.
             seed: What every part's starting weights are drawn from, so a part
                 starts the same in every setup that has it.
         """
         super().__init__()
         dim = model_config.encoder_dim
+        cluttergram = model_config.cluttergram_encoding
+        acquisition = {
+            AcquisitionPart(part) for part in model_config.acquisition_encoding
+        }
         # One encoder per instrument, each from its patches to tokens
         self.encoders = nn.ModuleDict()
         # One stack the instruments read together pass through, on shared weights
@@ -75,10 +72,8 @@ class CrossSensorMAE(nn.Module):
             with named_rng(seed, f"encoders.{name}"):
                 self.encoders[name] = Encoder(
                     shape,
-                    conditions[name],
-                    acquired[name] if acquired_in_encoders else 0,
-                    acquisition_encoding,
-                    acquisition_frequencies,
+                    cluttergrams[name] if cluttergram else 0,
+                    acquired[name] if AcquisitionPart.ENCODER in acquisition else 0,
                     dim,
                     model_config.encoder_heads,
                     model_config.encoder_depth,
@@ -86,9 +81,7 @@ class CrossSensorMAE(nn.Module):
             with named_rng(seed, f"decoders.{name}"):
                 self.decoders[name] = Decoder(
                     shape,
-                    acquired[name],
-                    acquisition_encoding,
-                    acquisition_frequencies,
+                    acquired[name] if AcquisitionPart.DECODER in acquisition else 0,
                     dim,
                     model_config.decoder_dim,
                     model_config.decoder_heads,

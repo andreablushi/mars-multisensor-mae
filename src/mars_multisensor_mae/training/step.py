@@ -87,5 +87,7 @@ def batch_step(
         terms,
         mutual_information_maximization_losses(
             pooled, contrastive.instruments, contrastive.temperature
-        ),
+        )
+        if contrastive.enabled
+        else {},
     )

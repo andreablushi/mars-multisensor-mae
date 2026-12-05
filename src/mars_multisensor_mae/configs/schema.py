@@ -53,6 +53,10 @@ class ModelConfig:
         decoder_depth: How many blocks each decoder stacks.
         projector_dim: How wide the vector MIM reads is, out of the projector; None
             for none, as in runs logged before it, MIM reading the tile vector.
+        acquisition_encoding: The parts whose tokens add their patch's acquisition
+            angles, of "encoder" and "decoder"; none for no angles.
+        cluttergram_encoding: Whether SHARAD encoder tokens add their patch's
+            cluttergram.
     """
 
     instruments: list[str]
@@ -63,6 +67,8 @@ class ModelConfig:
     decoder_dim: int
     decoder_heads: int
     decoder_depth: int
+    acquisition_encoding: list[str]
+    cluttergram_encoding: bool
     projector_dim: int | None = None
 
 
@@ -71,11 +77,13 @@ class ContrastiveConfig:
     """Whether CSMAE's MIM aligns instruments across tiles, and over what.
 
     Attributes:
+        enabled: Whether MIM runs.
         pooling: What each instrument's tile vector is, its GAP or its CLS.
-        instruments: The instruments aligned, each pair its own term, none for no MIM.
+        instruments: The instruments aligned, each pair its own term.
         temperature: What every cosine is divided by.
     """
 
+    enabled: bool
     pooling: str
     instruments: list[str]
     temperature: float
@@ -106,13 +114,6 @@ class TrainingConfig:
         max_grad_norm: The norm every step's gradient is clipped to.
         masking: Which patches are hidden.
         contrastive: Whether MIM aligns instruments across tiles, and over what.
-        acquisition: Whether the decoders read the acquisition angles.
-        acquisition_in_encoders: Whether the encoders read them too, when the
-            decoders do.
-        acquisition_encoding: How the angles become the offset added to a token,
-            "linear" or "fourier".
-        acquisition_frequencies: How many multiples of each angle a Fourier encoding
-            reads.
         checkpoints: Where checkpoints are written, relative to the repository.
         seed: What the model's initial weights and masks are drawn from, the
             dataset's seed unless a seed run sets its own.
@@ -130,10 +131,6 @@ class TrainingConfig:
     max_grad_norm: float
     masking: MaskingConfig
     contrastive: ContrastiveConfig
-    acquisition: bool
-    acquisition_in_encoders: bool
-    acquisition_encoding: str
-    acquisition_frequencies: int
     checkpoints: str
     seed: int
     activation_checkpointing: bool = True

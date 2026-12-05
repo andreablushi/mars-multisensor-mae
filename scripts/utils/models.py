@@ -5,9 +5,6 @@ from __future__ import annotations
 import torch
 from mars_multisensor_dataset.building.configs import ctx
 
-from mars_multisensor_mae.architecture.components.acquisition_conditioning import (
-    AcquisitionEncoding,
-)
 from mars_multisensor_mae.architecture.load import built_cross_sensor_mae
 from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.configs.paths import ARTIFACTS_ROOT
@@ -36,9 +33,6 @@ def built_pretrained_model(
         build,
         config.model,
         config.dataset.patchsize,
-        config.training.acquisition_in_encoders,
-        AcquisitionEncoding(config.training.acquisition_encoding),
-        config.training.acquisition_frequencies,
         config.training.seed,
     )
 
