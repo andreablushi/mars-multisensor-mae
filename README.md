@@ -7,7 +7,6 @@ A multimodal, multisensor masked autoencoder for Mars remote sensing, trained on
 
 ```bash
 git clone https://github.com/andreablushi/mars-multisensor-dataset ../mars-multisensor-dataset
-git clone https://github.com/andreablushi/mars-multisensor-benchmark ../mars-multisensor-benchmark
 uv sync --group digitalhub
 cp .env.example .env                           # then fill it in
 git config core.hooksPath .githooks            # ruff runs before a push
@@ -29,14 +28,14 @@ uv run python scripts/evaluate.py run_name=<group>/<name> reconstruction=true dh
 
 ## Run on Leonardo
 
-Once, on a login node, beside the three clones and a `.env` holding `SBATCH_ACCOUNT` and the W&B keys:
+Once, on a login node, beside the two clones and a `.env` holding `SBATCH_ACCOUNT` and the W&B keys:
 
 ```bash
 export UV_PYTHON=3.13 UV_CACHE_DIR=$WORK/uv/cache UV_PYTHON_INSTALL_DIR=$WORK/uv/python
 export VIRTUAL_ENV=$WORK/envs/mars-multisensor-mae
 rm -rf "$VIRTUAL_ENV" && uv venv "$VIRTUAL_ENV"
 uv pip install -r requirements.txt
-uv pip install --no-deps -e . -e ../mars-multisensor-dataset -e ../mars-multisensor-benchmark
+uv pip install --no-deps -e . -e ../mars-multisensor-dataset
 ```
 
 Rebuild it after a pull that changes `requirements.txt`. The builds sent
