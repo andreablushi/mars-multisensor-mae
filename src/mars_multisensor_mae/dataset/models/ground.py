@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import reduce
 
 import numpy as np
 from mars_multisensor_dataset.building.common.layout import Axis
@@ -12,12 +13,12 @@ from mars_multisensor_dataset.building.metadata.observation import ObservationMe
 
 
 def reduced_over_patches(
-    reduce: np.ufunc, pixels: np.ndarray, lengths: Sequence[int]
+    join: np.ufunc, pixels: np.ndarray, lengths: Sequence[int]
 ) -> np.ndarray:
     """Return one value per whole patch, reduced from every pixel it holds.
 
     Args:
-        reduce: What joins two pixels, such as np.add.
+        join: What joins two pixels, such as np.add.
         pixels: One value per ground pixel.
         lengths: How far one patch runs along each ground axis.
 
@@ -25,10 +26,11 @@ def reduced_over_patches(
         patches: One value per whole patch along every ground axis.
     """
     for axis, length in enumerate(lengths):
-        before, after = pixels.shape[:axis], pixels.shape[axis + 1 :]
-        count = pixels.shape[axis] // length
-        whole = pixels[(slice(None),) * axis + (slice(count * length),)]
-        pixels = reduce.reduce(whole.reshape(*before, count, length, *after), axis + 1)
+        whole = pixels.shape[axis] // length * length
+        before = (slice(None),) * axis
+        pixels = reduce(
+            join, (pixels[(*before, slice(at, whole, length))] for at in range(length))
+        )
     return pixels
 
 
@@ -111,7 +113,11 @@ class GroundPatches:
         Returns:
             ground: The nearest ground patches, the last one's depth cut to the budget.
         """
-        order = np.argsort(np.abs(self.spots - centre), kind="stable")
+        apart = np.abs(self.spots - centre)
+        order = np.arange(len(apart))
+        if len(apart) > budget:
+            order = np.argpartition(apart, budget)[:budget]
+        order = order[np.argsort(apart[order], kind="stable")]
         before = np.cumsum(self.depth[order]) - self.depth[order]
         kept = order[before < budget]
         return GroundPatches(
