@@ -23,7 +23,7 @@ contrastive:
   enabled: true
   pooling: GAP
   instruments: ${model.instruments}
-  temperature: 0.2
+  temperature: 0.1
 
 # Checkpoint folder.
 checkpoints: checkpoints
