@@ -117,8 +117,9 @@ class TrainingConfig:
         checkpoints: Where checkpoints are written, relative to the repository.
         seed: What the model's initial weights and masks are drawn from, the
             dataset's seed unless a seed run sets its own.
-        activation_checkpointing: Whether the encoders and decoders recompute their
-            blocks in the backward pass instead of keeping the activations.
+        activation_checkpointing: Whether the encoders recompute their blocks in the
+            backward pass instead of keeping the activations.
+        decoder_checkpointing: Whether the decoders do.
         compile: Whether the training steps run the model compiled.
     """
 
@@ -134,6 +135,7 @@ class TrainingConfig:
     checkpoints: str
     seed: int
     activation_checkpointing: bool = True
+    decoder_checkpointing: bool = False
     compile: bool = False
 
 

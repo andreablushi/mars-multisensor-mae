@@ -49,6 +49,7 @@ def read_tile_batch(
     budget: Mapping[str, int] | None,
     scale: float,
     seed: int | None,
+    normalised: bool = True,
 ) -> tuple[dict[str, Tokens], list[str]]:
     """Return one batch of tiles, each cut to the budget around a centre.
 
@@ -61,6 +62,7 @@ def read_tile_batch(
             read it whole.
         scale: The most the budget is multiplied by, drawn once per batch from 1.
         seed: What fixes each tile's centre, or None to draw a new one each read.
+        normalised: Whether the patches are normalised here, or left as stored.
 
     Returns:
         batch: Each instrument's patches over the batch, keyed as ODE names it.
@@ -73,7 +75,7 @@ def read_tile_batch(
     for identity in identities:
         draw = random.Random(random.random() if seed is None else f"{seed}/{identity}")
         sample = read_tile_sample(by_tile[identity], build, layout, budget, draw)
-        samples.append(build.normalised_sample(sample))
+        samples.append(build.normalised_sample(sample) if normalised else sample)
     return padded_tokens(samples), list(identities)
 
 
@@ -88,6 +90,7 @@ def tile_loader(
     workers: int,
     training: bool,
     drop_last: bool = False,
+    normalised: bool = True,
     read_batch: Callable[..., tuple] | None = None,
 ) -> DataLoader:
     """Return some tiles of a build in batches, their patches cut as they are read.
@@ -104,6 +107,7 @@ def tile_loader(
         workers: How many processes read tiles beside the model.
         training: Whether the tiles are shuffled, scaled and cut anew every pass.
         drop_last: Whether a last batch short of batch_size is left out.
+        normalised: Whether the readers normalise the patches, or leave them stored.
         read_batch: What reads one batch from its tiles, the build, the layout and
             the budget, in place of one budget cut a tile, or None.
 
@@ -132,5 +136,6 @@ def tile_loader(
             budget=budget,
             scale=budget_scale if training else 1.0,
             seed=None if training else seed,
+            normalised=normalised,
         ),
     )

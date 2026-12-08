@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import numpy as np
+import torch
 from mars_multisensor_dataset.analysis import paths as labelled
 from mars_multisensor_dataset.analysis.ground_truth.nomenclature.catalogue import LABELS
 from mars_multisensor_dataset.analysis.ground_truth.nomenclature.models.label import (
@@ -24,6 +25,7 @@ from mars_multisensor_dataset.building.preprocessing.crism.correction import (
 )
 from mars_multisensor_dataset.common.disk import parquet
 from mars_multisensor_dataset.common.disk.files import atomic_path
+from torch import Tensor
 
 from mars_multisensor_mae.dataset.models.patch import TileSample
 
@@ -108,6 +110,57 @@ class DatasetBuild:
         held = self.local_root(labelled.LABELS_NAME) / labelled.LABELS_NAME
         return {one.tile: one.label for one in parquet.read_rows(Label, LABELS, held)}
 
+    def z_scores(self, name: str, stored: Tensor) -> Tensor:
+        """Return some stored values in single precision, z-scored on one's constants.
+
+        Args:
+            name: Whose constants, an instrument's or the cluttergram's.
+            stored: The values, the last axis the bands where it has bands.
+
+        Returns:
+            scores: The z-scores.
+        """
+        mean, std = (
+            torch.tensor(
+                self.read_stats()[name][key], dtype=torch.float32, device=stored.device
+            )
+            for key in ("mean", "std")
+        )
+        return (stored.float() - mean) / std
+
+    def normalised_patches(
+        self, name: str, values: Tensor, measured: Tensor, condition: Tensor
+    ) -> tuple[Tensor, Tensor]:
+        """Return one instrument's stored patches as a model reads them, z-scored.
+
+        Args:
+            name: The instrument, as ODE names it.
+            values: The patches as stored, padded or not. (..., *P)
+            measured: Whether each sample is a measurement. (..., *P')
+            condition: What each patch is conditioned on, flattened. (..., C)
+
+        Returns:
+            values: The values clipped in single precision, per band constants along
+                the last axis, zero over padding and CRISM's unmeasured pixels.
+            condition: The same of the condition, zero where unmeasured.
+        """
+        low, high = self.clips[name]
+        clip = {
+            "min": -math.inf if low is None else low,
+            "max": math.inf if high is None else high,
+        }
+        leading, kept = condition.ndim - 1, measured
+        if name != centre_wavelengths.LAYOUT.instrument:
+            # A patch read holds a measurement, so a slot holding none is padding
+            axes = tuple(range(leading, measured.ndim))
+            kept = measured.any(axes, keepdim=True)
+        values = torch.where(kept, self.z_scores(name, values).clamp(**clip), 0.0)
+        if condition.shape[-1]:
+            # The cluttergram is cut as the values, so it is zeroed where they are
+            clutter = self.z_scores(CLUTTER, condition).clamp(**clip)
+            condition = (clutter.reshape(values.shape) * measured).flatten(leading)
+        return values, condition
+
     def normalised_sample(self, sample: TileSample) -> TileSample:
         """Return a stored sample as a model reads it, z-scored on its constants.
 
@@ -115,30 +168,15 @@ class DatasetBuild:
             sample: Every instrument's patches as stored, a tile or a cut of it.
 
         Returns:
-            normalised: Values and condition clipped in single precision, per band
-                constants along the last axis, CRISM's unmeasured pixels and the
-                unmeasured condition zeroed.
+            normalised: The same patches, their values and condition normalised.
         """
-        stats, normalised = self.read_stats(), {}
+        normalised = {}
         for name, held in sample.instruments.items():
-            clip, constants = self.clips[name], stats[name]
-            mean, std = (
-                np.asarray(constants[key], np.float32) for key in ("mean", "std")
+            stored = (held.values, held.measured, held.condition)
+            values, condition = self.normalised_patches(
+                name, *map(torch.from_numpy, stored)
             )
-            values = (held.values - mean) / std
-            if name == centre_wavelengths.LAYOUT.instrument:
-                values = np.where(held.measured, values, 0.0)
-            condition = held.condition
-            if condition.shape[1]:
-                # Its constants are plain floats, so the half precision is lifted first
-                simulated = stats[CLUTTER]
-                clutter = (
-                    condition.astype(np.float32) - simulated["mean"]
-                ) / simulated["std"]
-                # The cluttergram is cut as the values, so it is zeroed where they are
-                clipped = np.clip(clutter, *clip).reshape(held.values.shape)
-                condition = (clipped * held.measured).reshape(len(condition), -1)
             normalised[name] = held._replace(
-                values=np.clip(values, *clip), condition=condition
+                values=values.numpy(), condition=condition.numpy()
             )
         return TileSample(normalised)

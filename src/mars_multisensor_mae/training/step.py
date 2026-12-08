@@ -11,6 +11,7 @@ from mars_multisensor_mae.architecture.mae import CrossSensorMAE
 from mars_multisensor_mae.architecture.models.context import Pooling
 from mars_multisensor_mae.architecture.models.tokens import Tokens
 from mars_multisensor_mae.configs.schema import TrainingConfig
+from mars_multisensor_mae.dataset.store import DatasetBuild
 from mars_multisensor_mae.training.loss import (
     mutual_information_maximization_losses,
     reconstruction_error,
@@ -51,6 +52,7 @@ def masking_random_correspondence(
 def batch_step(
     model: CrossSensorMAE,
     batch: dict[str, Tokens],
+    build: DatasetBuild,
     training_config: TrainingConfig,
     generators: Mapping[str, torch.Generator],
     device: torch.device,
@@ -59,7 +61,8 @@ def batch_step(
 
     Args:
         model: The model, on the device.
-        batch: Each instrument's patches over the batch, as the loader hands it.
+        batch: Each instrument's patches over the batch, as stored.
+        build: The build they were read from, whose constants normalise them.
         training_config: The share of patches hidden, and what MIM aligns and how.
         generators: What fixes each instrument's masks, on the device.
         device: Where the model runs.
@@ -68,6 +71,11 @@ def batch_step(
         terms: Every loss term over the batch, and the loss.
     """
     batch = {name: tokens.to(device) for name, tokens in batch.items()}
+    for name, held in batch.items():
+        values, condition = build.normalised_patches(
+            name, held.values, held.measured, held.condition
+        )
+        batch[name] = held._replace(values=values, condition=condition)
     contrastive = training_config.contrastive
     visible, hidden = masking_random_correspondence(
         batch, training_config.masking.mask_ratio, generators

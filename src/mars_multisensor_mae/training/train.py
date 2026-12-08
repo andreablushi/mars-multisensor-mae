@@ -77,10 +77,13 @@ def train(
     )
     compiled = training_config.compile
     activation_checkpointing = training_config.activation_checkpointing
-    if compiled and activation_checkpointing:
-        raise ValueError("a compiled model needs activation_checkpointing off")
-    for part in (*model.encoders.values(), *model.decoders.values()):
-        part.checkpointed = activation_checkpointing
+    decoder_checkpointing = training_config.decoder_checkpointing
+    if compiled and (activation_checkpointing or decoder_checkpointing):
+        raise ValueError("a compiled model needs every checkpointing off")
+    for encoder in model.encoders.values():
+        encoder.checkpointed = activation_checkpointing
+    for decoder in model.decoders.values():
+        decoder.checkpointed = decoder_checkpointing
     if compiled:
         torch._dynamo.config.recompile_limit = RECOMPILE_LIMIT
     stepped = torch.compile(model, dynamic=True) if compiled else model
@@ -95,6 +98,7 @@ def train(
             training_config.batch_size,
             workers,
             shuffled,
+            normalised=False,
         )
         for tiles, shuffled in ((training, True), (validation, False))
     )
@@ -111,7 +115,9 @@ def train(
         ):
             batch, identities = next(batches)
             optimizer.zero_grad()
-            terms = batch_step(stepped, batch, training_config, generators, device)
+            terms = batch_step(
+                stepped, batch, build, training_config, generators, device
+            )
             scaler.scale(terms["loss"]).backward()
             scaler.unscale_(optimizer)
             # Stabilize training against exploding gradients
@@ -128,6 +134,7 @@ def train(
         metrics = validation_terms(
             model,
             validation,
+            build,
             training_config,
             mask_generators(model.encoders, seed, device),
             device,
