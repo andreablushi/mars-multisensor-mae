@@ -25,7 +25,7 @@ from mars_multisensor_dataset.building.preprocessing.crism.correction import (
 from mars_multisensor_dataset.common.disk import parquet
 from mars_multisensor_dataset.common.disk.files import atomic_path
 
-from mars_multisensor_mae.dataset.models.patch import InstrumentPatches
+from mars_multisensor_mae.dataset.models.patch import TileSample
 
 
 @dataclass(slots=True)
@@ -108,13 +108,11 @@ class DatasetBuild:
         held = self.local_root(labelled.LABELS_NAME) / labelled.LABELS_NAME
         return {one.tile: one.label for one in parquet.read_rows(Label, LABELS, held)}
 
-    def normalised_patches(
-        self, patches: Mapping[str, InstrumentPatches]
-    ) -> dict[str, InstrumentPatches]:
-        """Return stored patches as a model reads them, z-scored on their constants.
+    def normalised_sample(self, sample: TileSample) -> TileSample:
+        """Return a stored sample as a model reads it, z-scored on its constants.
 
         Args:
-            patches: Every instrument's patches as stored, a tile or a cut of it.
+            sample: Every instrument's patches as stored, a tile or a cut of it.
 
         Returns:
             normalised: Values and condition clipped in single precision, per band
@@ -122,7 +120,7 @@ class DatasetBuild:
                 unmeasured condition zeroed.
         """
         stats, normalised = self.read_stats(), {}
-        for name, held in patches.items():
+        for name, held in sample.instruments.items():
             clip, constants = self.clips[name], stats[name]
             mean, std = (
                 np.asarray(constants[key], np.float32) for key in ("mean", "std")
@@ -143,4 +141,4 @@ class DatasetBuild:
             normalised[name] = held._replace(
                 values=np.clip(values, *clip), condition=condition
             )
-        return normalised
+        return TileSample(normalised)

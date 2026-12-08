@@ -13,32 +13,27 @@ from torch.utils.data import DataLoader
 
 from mars_multisensor_mae.architecture.models.tokens import Tokens
 from mars_multisensor_mae.configs.load import named_generator
-from mars_multisensor_mae.dataset.models.patch import (
-    InstrumentPatches,
-    PatchLayout,
-)
-from mars_multisensor_mae.dataset.patches import read_tile_patches
+from mars_multisensor_mae.dataset.models.patch import PatchLayout, TileSample
+from mars_multisensor_mae.dataset.patches import read_tile_sample
 from mars_multisensor_mae.dataset.store import DatasetBuild
 
 
-def padded_tokens(
-    samples: Sequence[Mapping[str, InstrumentPatches]],
-) -> dict[str, Tokens]:
+def padded_tokens(samples: Sequence[TileSample]) -> dict[str, Tokens]:
     """Return every instrument's patches over some tiles, padded to one count.
 
     Args:
-        samples: Each tile's patches, by instrument.
+        samples: Each tile's patches.
 
     Returns:
         batch: Each instrument's patches over the tiles, keyed as ODE names it.
     """
     batch = {}
     # Pad each instrument's patches across the batch's tiles
-    for name in samples[0]:
+    for name in samples[0].instruments:
         # Every array a model reads padded with zeros to the most patches any tile has
         padded = {
             key: pad_sequence(
-                [torch.as_tensor(getattr(one[name], key)) for one in samples],
+                [torch.as_tensor(one.instruments[name].arrays[key]) for one in samples],
                 batch_first=True,
             )
             for key in Tokens._fields
@@ -77,8 +72,8 @@ def read_tile_batch(
     by_tile, samples = build.read_observation_metadata(), []
     for identity in identities:
         draw = random.Random(random.random() if seed is None else f"{seed}/{identity}")
-        patches = read_tile_patches(by_tile[identity], build, layout, budget, draw)
-        samples.append(build.normalised_patches(patches))
+        sample = read_tile_sample(by_tile[identity], build, layout, budget, draw)
+        samples.append(build.normalised_sample(sample))
     return padded_tokens(samples), list(identities)
 
 
