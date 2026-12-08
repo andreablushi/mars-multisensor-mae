@@ -11,7 +11,7 @@ neighbours: 5
 rank_tiles: 13000
 
 # Reconstructions, CMR attention and MOLA <-> SHARAD ranging over a few tiles, run
-# with every evaluation or alone with --reconstruction.
+# with every evaluation or alone with reconstruction=true.
 reconstruction:
   # Tiles drawn as reconstructions and attention maps, and each instrument's
   # observation shown.
@@ -33,7 +33,7 @@ reconstruction:
   # The two ranging instruments, each also rebuilt from the other alone.
   ranging: [MOLA, SHARAD]
 
-# MOMO (Purohit et al. CVPR 2026), the pretrained baseline run with --baseline momo,
+# MOMO (Purohit et al. CVPR 2026), the pretrained baseline run with baseline=momo,
 # reading CTX alone.
 momo:
   # Hugging Face repository holding MOMO's checkpoints.

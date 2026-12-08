@@ -16,13 +16,13 @@ git config core.hooksPath .githooks            # ruff runs before a push
 ## Run here or on DigitalHub
 
 ```bash
-uv run python scripts/train.py <group>/<name> [key=value ...]                 # here
-uv run python scripts/train.py --dh --ref main --evaluate <group>/<name>      # on DigitalHub
-uv run python scripts/evaluate.py --dh --ref main <group>/<name>              # evaluate a logged model
-uv run python scripts/evaluate.py --dh --ref main --reconstruction <group>/<name>   # one part alone
+uv run python scripts/train.py run_name=<group>/<name> [key=value ...]             # here
+uv run python scripts/train.py run_name=<group>/<name> evaluate=true dh=true       # on DigitalHub
+uv run python scripts/evaluate.py run_name=<group>/<name> dh=true                  # evaluate a logged model
+uv run python scripts/evaluate.py run_name=<group>/<name> reconstruction=true dh=true   # one part alone
 ```
 
-- The run name names the W&B run and its model `model-<group>.<name>`; `random` evaluates untrained weights.
+- The run name names the W&B run and its model `model-<group>.<name>`; `evaluate_baselines.py` evaluates untrained weights and MOMO.
 - Overrides are dotted keys over `configs/`, such as `training.batch_size=64`.
 - DigitalHub needs `dhcli register <endpoint>` and `dhcli login` once, and the project secrets
   `DHCORE_PERSONAL_ACCESS_TOKEN`, `WANDB_ENTITY`, `WANDB_PROJECT`, `WANDB_API_KEY`.
@@ -45,14 +45,13 @@ from DigitalHub sit in `$WORK/dataset/<build>`, one HDF5 file per tile.
 Then submit from the repo:
 
 ```bash
-scripts/leonardo/slurm/submit.sh train <group>/<name> [--evaluate] [key=value ...]
-scripts/leonardo/slurm/submit.sh evaluate <group>/<name> [key=value ...]
+scripts/leonardo/slurm/submit.sh train run_name=<group>/<name> [evaluate=true] [key=value ...]
+scripts/leonardo/slurm/submit.sh evaluate run_name=<group>/<name> [key=value ...]
 squeue --me                                    # the GPU job, then its W&B sync
 ```
 
 - Jobs run offline; the sync job uploads their runs to W&B once the GPU job succeeds.
-- The first job of a new patch setup cuts its tiles as it reads them; later jobs reuse them.
-- A part asked alone (`--reconstruction`) runs on DigitalHub only.
+- A part asked alone (`reconstruction=true`) runs on DigitalHub only.
 - SLURM logs are in `$WORK/logs`.
 
 ## Requirements
