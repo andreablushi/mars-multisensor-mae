@@ -36,7 +36,7 @@ class PatchCoordinates(NamedTuple):
         Returns:
             nearest: Their coordinates, the nearest first, ties in their order.
         """
-        apart = np.linalg.norm(self.position[:, :2] - centre, axis=1)
+        apart = np.hypot(*(self.position[:, :2] - centre).T)
         kept = np.argsort(apart, kind="stable")[:budget]
         return PatchCoordinates(*(array[kept] for array in self))
 

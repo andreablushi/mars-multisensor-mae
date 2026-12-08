@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from random import Random
 
 import h5py
@@ -43,7 +43,7 @@ def patch_coordinates(
         held.append(
             PatchCoordinates(
                 acquisition=np.full((len(cell), len(angles)), angles, np.float32),
-                position=position.astype(np.float32),
+                position=position,
                 observation=np.full(len(cell), at),
                 cell=cell,
             )
@@ -84,7 +84,7 @@ def read_patches(
 
 
 def drawn_ground_spot(
-    coordinates: Sequence[PatchCoordinates], draw: Random
+    coordinates: Iterable[PatchCoordinates], draw: Random
 ) -> np.ndarray:
     """Return one ground spot drawn among those any patch stands on.
 
@@ -97,9 +97,8 @@ def drawn_ground_spot(
     """
     spots = np.concatenate([held.position[:, :2] for held in coordinates])
     # A pair sorts as one complex number far faster than as a row
-    single = np.unique(spots.view(np.complex64))
-    spot = single[draw.randrange(len(single))]
-    return np.array([spot.real, spot.imag])
+    single = np.unique(spots.view(np.complex64)).view(np.float32).reshape(-1, 2)
+    return single[draw.randrange(len(single))]
 
 
 def read_tile_sample(
@@ -135,7 +134,7 @@ def read_tile_sample(
             for name, held in observations.items()
         }
         if budget is not None:
-            centre = drawn_ground_spot(list(coordinates.values()), draw)
+            centre = drawn_ground_spot(coordinates.values(), draw)
             coordinates = {
                 name: held.nearest(centre, budget[name])
                 for name, held in coordinates.items()
