@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 from dataclasses import asdict
 
 import hydra
@@ -85,7 +84,6 @@ def run_training(
     )
     log_checkpoint(run, last, run_name)
     run.finish()
-    shutil.rmtree(build.root / "ready", ignore_errors=True)
     if evaluate:
         run_evaluation.__wrapped__(run_name, overrides)
 
