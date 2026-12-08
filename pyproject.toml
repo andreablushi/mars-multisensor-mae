@@ -21,6 +21,7 @@ dependencies = [
     "matplotlib>=3.10",
     "huggingface-hub>=2.4",
     "timm>=1.0.31",
+    "h5py>=3.16.0",
 ]
 
 [tool.uv.sources]

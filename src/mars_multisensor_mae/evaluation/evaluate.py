@@ -92,7 +92,6 @@ def evaluate(
             rank_batch_size,
             workers,
             False,
-            cache=False,
         ),
         device,
         True,

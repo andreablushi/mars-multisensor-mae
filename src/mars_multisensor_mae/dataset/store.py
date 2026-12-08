@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import io
-import json
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -18,27 +16,16 @@ from mars_multisensor_dataset.analysis.ground_truth.nomenclature.models.label im
 )
 from mars_multisensor_dataset.building import paths as built
 from mars_multisensor_dataset.building.common.normalize import CLUTTER
-from mars_multisensor_dataset.building.configs import sharad
 from mars_multisensor_dataset.building.metadata.dataset import read_normalization
 from mars_multisensor_dataset.building.metadata.index import read_observation_metadata
 from mars_multisensor_dataset.building.metadata.observation import ObservationMetadata
-from mars_multisensor_dataset.building.preprocessing.common.store import (
-    EAST,
-    MEASURED,
-    META,
-    NORTH,
-)
 from mars_multisensor_dataset.building.preprocessing.crism.correction import (
     centre_wavelengths,
-)
-from mars_multisensor_dataset.building.preprocessing.sharad.window import (
-    rows_below_atmosphere,
 )
 from mars_multisensor_dataset.common.disk import parquet
 from mars_multisensor_dataset.common.disk.files import atomic_path
 
-from mars_multisensor_mae.dataset.models.observation import Observation
-from mars_multisensor_mae.dataset.models.patch import TileSample
+from mars_multisensor_mae.dataset.models.patch import InstrumentPatches
 
 
 @dataclass(slots=True)
@@ -121,61 +108,21 @@ class DatasetBuild:
         held = self.local_root(labelled.LABELS_NAME) / labelled.LABELS_NAME
         return {one.tile: one.label for one in parquet.read_rows(Label, LABELS, held)}
 
-    def read_observation(self, path: str) -> Observation:
-        """Return one stored observation, read out of the object it was written as.
-
-        Args:
-            path: Where that object sits, as the index names it.
-
-        Returns:
-            observation: Values and cluttergram as stored, CRISM gaps unmeasured,
-                SHARAD's atmosphere cropped if asked.
-        """
-        stored = self.root / path
-        data = stored.read_bytes() if stored.is_file() else self.fetch(path)
-        with np.load(io.BytesIO(data)) as held:
-            # What the observation is, is stored beside its arrays as one json string.
-            described = json.loads(str(held[META]))
-            instrument = described["instrument"]
-            sounder = instrument == sharad.LAYOUT.instrument
-            # Only these are read, so what is not asked for stays packed.
-            values, measured, north, east = (
-                held[name] for name in (described["measurement"], MEASURED, NORTH, EAST)
-            )
-            clutter = held[sharad.Kind.CLUTTER] if sounder else None
-        axes = tuple(described["axes"])
-        first_row = 0
-        if sounder and self.sharad_atmosphere_cropping:
-            rows = rows_below_atmosphere(values, measured)
-            first_row = rows.start
-            values, clutter = values[rows], clutter[rows]
-        if instrument == centre_wavelengths.LAYOUT.instrument:
-            # A pixel missing any band is unmeasured, so no band is read as a zero
-            measured = measured & np.isfinite(values).all(axis=-1)
-        return Observation(
-            values=values,
-            axes=axes,
-            measured=measured,
-            north=north,
-            east=east,
-            clutter=clutter,
-            described=described,
-            first_row=first_row,
-        )
-
-    def normalised_sample(self, sample: TileSample) -> TileSample:
+    def normalised_patches(
+        self, patches: Mapping[str, InstrumentPatches]
+    ) -> dict[str, InstrumentPatches]:
         """Return stored patches as a model reads them, z-scored on their constants.
 
         Args:
-            sample: Every instrument's patches as stored, a tile or a cut of it.
+            patches: Every instrument's patches as stored, a tile or a cut of it.
 
         Returns:
-            sample: Values and condition clipped in single precision, per band
+            normalised: Values and condition clipped in single precision, per band
                 constants along the last axis, CRISM's unmeasured pixels and the
                 unmeasured condition zeroed.
         """
         stats, normalised = self.read_stats(), {}
-        for name, held in sample.instruments.items():
+        for name, held in patches.items():
             clip, constants = self.clips[name], stats[name]
             mean, std = (
                 np.asarray(constants[key], np.float32) for key in ("mean", "std")
@@ -196,4 +143,4 @@ class DatasetBuild:
             normalised[name] = held._replace(
                 values=np.clip(values, *clip), condition=condition
             )
-        return TileSample(normalised)
+        return normalised

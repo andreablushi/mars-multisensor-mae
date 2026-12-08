@@ -39,12 +39,8 @@ uv pip install -r requirements.txt
 uv pip install --no-deps -e . -e ../mars-multisensor-dataset -e ../mars-multisensor-benchmark
 ```
 
-Rebuild it after a pull that changes `requirements.txt`. Each build sent to `$WORK/dataset` keeps
-its cut tiles on `$FAST`, linked once:
-
-```bash
-mkdir -p $FAST/ready/<build> && ln -s $FAST/ready/<build> $WORK/dataset/<build>/ready
-```
+Rebuild it after a pull that changes `requirements.txt`. The builds sent
+from DigitalHub sit in `$WORK/dataset/<build>`, one HDF5 file per tile.
 
 Then submit from the repo:
 
