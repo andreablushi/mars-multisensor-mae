@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import ExitStack
 from random import Random
 
 import h5py
@@ -111,7 +112,8 @@ def read_tile_sample(
 
     Args:
         rows: The tile's index rows of each instrument, keyed as ODE names it.
-        build: The published build the images are read from.
+        build: The published build the images are read from, some instruments from
+            their own.
         layout: How each instrument is cut into patches.
         budget: How many patches of each instrument are kept, or None for all.
         draw: What draws the spot every instrument is cut around, under a budget.
@@ -120,20 +122,25 @@ def read_tile_sample(
         sample: Each instrument's patches holding a measurement.
     """
     (path,) = {one.path for name in layout.shapes for one in rows[name]}
-    with h5py.File(build.local_root(path) / path) as tile:
-        observations = {
-            name: [
+    with ExitStack() as files:
+        observations = {}
+        for name in layout.shapes:
+            source = build.builds.get(name, build)
+            tile = files.enter_context(h5py.File(source.local_root(path) / path))
+            observations[name] = [
                 Observation.opened(one, tile, build.sharad_atmosphere_cropping)
                 for one in rows[name]
             ]
-            for name in layout.shapes
-        }
         coordinates = {
             name: patch_coordinates(held, layout.shapes[name], build.acquisition[name])
             for name, held in observations.items()
         }
         if budget is not None:
-            centre = drawn_ground_spot(coordinates.values(), draw)
+            # The spot is one of the build's own instruments
+            own = [
+                held for name, held in coordinates.items() if name not in build.builds
+            ]
+            centre = drawn_ground_spot(own, draw)
             coordinates = {
                 name: held.nearest(centre, budget[name])
                 for name, held in coordinates.items()

@@ -33,9 +33,18 @@ def published_dataset_build(config: Config, build: str) -> DatasetBuild:
         build: The build to read, published as <version>-dataset-<build>.
 
     Returns:
-        build: The build, every object read off disk.
+        build: The build, every object read off disk, each instrument
+            `dataset.builds` names read from its own build.
     """
-    return published_build(config, f"{config.dataset.version}-dataset-{build}")
+    held = published_build(config, f"{config.dataset.version}-dataset-{build}")
+    own = replace(
+        config, dataset=replace(config.dataset, stats_version=config.dataset.version)
+    )
+    for name, other in config.dataset.builds.items():
+        held.builds[name] = published_build(
+            own, f"{config.dataset.version}-dataset-{other}"
+        )
+    return held
 
 
 def published_build(config: Config, name: str, subfolder: str = "") -> DatasetBuild:

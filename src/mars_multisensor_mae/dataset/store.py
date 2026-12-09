@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +47,8 @@ class DatasetBuild:
             None.
         stats: The constants of each instrument, once the manifest is read, else
             None.
+        builds: The build some instruments are read from instead, keyed by
+            instrument.
     """
 
     root: Path
@@ -56,6 +58,7 @@ class DatasetBuild:
     acquisition: Mapping[str, Sequence[str]]
     records: dict[str, dict[str, list[ObservationMetadata]]] | None = None
     stats: dict[str, dict[str, Any]] | None = None
+    builds: dict[str, DatasetBuild] = field(default_factory=dict)
 
     def local_root(self, name: str) -> Path:
         """Return the build root, the named object fetched onto it when missing.
@@ -78,14 +81,23 @@ class DatasetBuild:
         """Return the observations of each tile, by the instrument that took them.
 
         Returns:
-            records: The rows of each sensor of each tile, keyed by tile.
+            records: The rows of each sensor of each tile, keyed by tile, some
+                instruments' from their own build and a tile it lacks left out.
         """
         if self.records is None:
             root = self.local_root(built.OBSERVATION_METADATA_NAME)
             standing = defaultdict(lambda: defaultdict(list))
             for one in read_observation_metadata(root):
                 standing[one.tile][one.instrument].append(one)
-            self.records = {tile: dict(rows) for tile, rows in standing.items()}
+            records = {tile: dict(rows) for tile, rows in standing.items()}
+            for name, other in self.builds.items():
+                held = other.read_observation_metadata()
+                records = {
+                    tile: rows | {name: held[tile][name]}
+                    for tile, rows in records.items()
+                    if name in held.get(tile, {})
+                }
+            self.records = records
         return self.records
 
     def read_stats(self) -> dict[str, dict[str, Any]]:
@@ -98,7 +110,9 @@ class DatasetBuild:
             self.stats = read_normalization(
                 self.local_root(built.DATASET_MANIFEST_NAME)
             )
-        return self.stats
+        return self.stats | {
+            name: other.read_stats()[name] for name, other in self.builds.items()
+        }
 
     def read_label_by_tile(self) -> dict[str, str]:
         """Return the class the feature catalogue gave every tile the draw took.
