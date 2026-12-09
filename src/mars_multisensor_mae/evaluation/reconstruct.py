@@ -57,7 +57,7 @@ def evaluate_reconstruction(
     """
     by_tile = build.read_observation_metadata()
     ranging = reconstruction_config.ranging
-    ranging = ranging if set(ranging) <= set(layout.sizes) else []
+    ranging = ranging if set(ranging) <= set(layout.shapes) else []
     reconstructions, rangings = {}, {}
     for place, drawn in reconstruction_config.tiles.items():
         by_query, ranged = reconstruction_and_attention(
@@ -116,7 +116,7 @@ def reconstruction_and_attention(
         ranged: The same for each ranging instrument from the other alone, unmasked.
     """
     alone, every = {}, {}
-    for name in layout.sizes:
+    for name in layout.shapes:
         (row,) = (one for one in rows[name] if one.identifier == shown[name])
         alone[name] = drawn_arrays(build, name, [row], layout)
         # Every observation least measured first, so the most measured is laid last
@@ -128,14 +128,14 @@ def reconstruction_and_attention(
         query: cross_modal_reconstruction_attention(
             model, every | {query: alone[query] | masked[query]}, query, device
         )
-        for query in layout.sizes
+        for query in layout.shapes
     }
     ranged = {
         query: cross_modal_reconstruction_attention(
             model,
             {
                 name: (alone if name == query else every)[name]
-                for name in layout.sizes
+                for name in layout.shapes
                 if name in (query, other)
             },
             query,

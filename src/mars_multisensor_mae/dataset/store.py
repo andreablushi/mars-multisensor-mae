@@ -57,20 +57,19 @@ class DatasetBuild:
     records: dict[str, dict[str, list[ObservationMetadata]]] | None = None
     stats: dict[str, dict[str, Any]] | None = None
 
-    def local_root(self, *names: str) -> Path:
-        """Return the build root, the named objects fetched onto it where missing.
+    def local_root(self, name: str) -> Path:
+        """Return the build root, the named object fetched onto it when missing.
 
         Args:
-            names: The objects the dataset repository's own readers open there.
+            name: The object the dataset repository's own readers open there.
 
         Returns:
-            root: The build root, holding every named object.
+            root: The build root, holding the object.
         """
-        for name in names:
-            held = self.root / name
-            if not held.is_file():
-                with atomic_path(held) as written:
-                    written.write_bytes(self.fetch(name))
+        held = self.root / name
+        if not held.is_file():
+            with atomic_path(held) as written:
+                written.write_bytes(self.fetch(name))
         return self.root
 
     def read_observation_metadata(

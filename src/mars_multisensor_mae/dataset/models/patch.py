@@ -34,10 +34,10 @@ class PatchCoordinates(NamedTuple):
             budget: The most patches kept.
 
         Returns:
-            nearest: Their coordinates, the nearest first, ties in their order.
+            nearest: Their coordinates, in their stored order.
         """
         apart = np.hypot(*(self.position[:, :2] - centre).T)
-        kept = np.argsort(apart, kind="stable")[:budget]
+        kept = np.sort(np.argsort(apart, kind="stable")[:budget])
         return PatchCoordinates(*(array[kept] for array in self))
 
 
@@ -80,12 +80,10 @@ class PatchLayout:
     """How each instrument read is cut into patches, and the shape the model reads.
 
     Attributes:
-        sizes: How far a patch of each instrument runs along each axis it is cut on,
-            its keys the instruments read.
-        shapes: The shape of one patch of each instrument as the model reads it.
+        shapes: The shape of one patch of each instrument as the model reads it, its
+            keys the instruments read.
     """
 
-    sizes: Mapping[str, Mapping[str, int]]
     shapes: Mapping[str, tuple[int, ...]]
 
     @classmethod
@@ -102,7 +100,7 @@ class PatchLayout:
                 on.
 
         Returns:
-            layout: The sizes, and the shape of one patch of each instrument.
+            layout: The shape of one patch of each instrument.
         """
         shapes = {}
         for name, size in sizes.items():
@@ -111,7 +109,7 @@ class PatchLayout:
                 size.get(holds, length)
                 for length, holds in zip(row.shape, row.axes, strict=True)
             )
-        return cls(sizes, shapes)
+        return cls(shapes)
 
     def only(self, instruments: Iterable[str]) -> PatchLayout:
         """Return the layout of some of the instruments alone.
@@ -120,10 +118,6 @@ class PatchLayout:
             instruments: The instruments kept.
 
         Returns:
-            layout: Their sizes and shapes alone.
+            layout: Their shapes alone.
         """
-        kept = list(instruments)
-        return PatchLayout(
-            {name: self.sizes[name] for name in kept},
-            {name: self.shapes[name] for name in kept},
-        )
+        return PatchLayout({name: self.shapes[name] for name in instruments})

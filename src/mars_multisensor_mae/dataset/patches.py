@@ -64,7 +64,8 @@ def read_patches(
         shape: The shape of one patch.
 
     Returns:
-        patches: The patches as stored, in the order of their coordinates.
+        patches: The patches as stored, in the order of their coordinates, which
+            run observation by observation.
     """
     held = []
     for at in np.unique(coordinates.observation):
@@ -77,9 +78,7 @@ def read_patches(
             else clutter.reshape(len(cell), -1)
         )
         held.append((values, measured, condition))
-    # Read observation by observation, then put back in the order asked for
-    order = np.argsort(np.argsort(coordinates.observation, kind="stable"))
-    read = (np.concatenate(arrays)[order] for arrays in zip(*held, strict=True))
+    read = (np.concatenate(arrays) for arrays in zip(*held, strict=True))
     return InstrumentPatches(*read, coordinates)
 
 
