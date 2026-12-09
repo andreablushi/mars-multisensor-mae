@@ -10,4 +10,4 @@
 #SBATCH --time=01:00:00
 set -euo pipefail
 export WANDB_MODE=offline PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-"$UV_PROJECT_ENVIRONMENT/bin/python" scripts/evaluate_baselines.py "$@" "dataset.root=$WORK/dataset"
+"$UV_PROJECT_ENVIRONMENT/bin/python" scripts/evaluate_baselines.py "$@" "dataset.root=$FAST/dataset"

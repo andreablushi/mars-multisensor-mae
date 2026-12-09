@@ -39,7 +39,7 @@ uv pip install --no-deps -e . -e ../mars-multisensor-dataset
 ```
 
 Rebuild it after a pull that changes `requirements.txt`. The builds sent
-from DigitalHub sit in `$WORK/dataset/<build>`, one HDF5 file per tile.
+from DigitalHub sit in `$FAST/dataset/<build>`, one HDF5 file per tile.
 
 Then submit from the repo:
 

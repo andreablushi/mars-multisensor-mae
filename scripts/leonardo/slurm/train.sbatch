@@ -13,5 +13,5 @@
 set -euo pipefail
 export WANDB_MODE=offline PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 run_name=$(printf '%s\n' "$@" | sed -n 's/^run_name=//p')
-"$UV_PROJECT_ENVIRONMENT/bin/python" scripts/train.py "$@" "dataset.root=$WORK/dataset" \
+"$UV_PROJECT_ENVIRONMENT/bin/python" scripts/train.py "$@" "dataset.root=$FAST/dataset" \
     "training.checkpoints=$MAE_OUTPUT_ROOT/artifacts/model-${run_name//\//.}"
