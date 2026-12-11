@@ -77,14 +77,18 @@ class TileSample:
 
 @dataclass(frozen=True, slots=True)
 class PatchLayout:
-    """How each instrument read is cut into patches, and the shape the model reads.
+    """How each instrument read is cut into patches, and the shape of one.
 
     Attributes:
-        shapes: The shape of one patch of each instrument as the model reads it, its
-            keys the instruments read.
+        sizes: How far a patch of each instrument runs along each axis it is cut on,
+            its keys the instruments read.
+        shapes: The shape of one patch of each instrument.
+        axes: What each axis of each instrument's values holds.
     """
 
+    sizes: Mapping[str, Mapping[str, int]]
     shapes: Mapping[str, tuple[int, ...]]
+    axes: Mapping[str, tuple[str, ...]]
 
     @classmethod
     def from_index(
@@ -100,16 +104,35 @@ class PatchLayout:
                 on.
 
         Returns:
-            layout: The shape of one patch of each instrument.
+            layout: The sizes, and the shape of one patch of each instrument.
         """
-        shapes = {}
+        shapes, axes = {}, {}
         for name, size in sizes.items():
             row = next(rows[name][0] for rows in by_tile.values() if name in rows)
+            axes[name] = tuple(row.axes)
             shapes[name] = tuple(
                 size.get(holds, length)
                 for length, holds in zip(row.shape, row.axes, strict=True)
             )
-        return cls(shapes)
+        return cls(sizes, shapes, axes)
+
+    def resized(self, sizes: Mapping[str, Mapping[str, int]]) -> PatchLayout:
+        """Return the layout cutting the same axes at other sizes.
+
+        Args:
+            sizes: Each instrument's patch size along each axis it is cut on.
+
+        Returns:
+            layout: The layout at those sizes, its uncut axes whole.
+        """
+        shapes = {
+            name: tuple(
+                sizes[name].get(holds, length)
+                for length, holds in zip(shape, self.axes[name], strict=True)
+            )
+            for name, shape in self.shapes.items()
+        }
+        return PatchLayout({name: sizes[name] for name in shapes}, shapes, self.axes)
 
     def only(self, instruments: Iterable[str]) -> PatchLayout:
         """Return the layout of some of the instruments alone.
@@ -118,6 +141,11 @@ class PatchLayout:
             instruments: The instruments kept.
 
         Returns:
-            layout: Their shapes alone.
+            layout: Their sizes, shapes and axes alone.
         """
-        return PatchLayout({name: self.shapes[name] for name in instruments})
+        kept = list(instruments)
+        return PatchLayout(
+            {name: self.sizes[name] for name in kept},
+            {name: self.shapes[name] for name in kept},
+            {name: self.axes[name] for name in kept},
+        )
