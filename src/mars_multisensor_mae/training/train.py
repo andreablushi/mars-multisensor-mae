@@ -103,7 +103,7 @@ def train(
         )
         for tiles, shuffled, scales in (
             (training, True, training_config.patch_scales),
-            (validation, False, (1.0,)),
+            (validation, False, None),
         )
     )
     num_steps = num_epochs * steps_per_epoch

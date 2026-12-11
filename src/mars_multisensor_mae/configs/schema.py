@@ -112,7 +112,7 @@ class TrainingConfig:
         weight_decay: The AdamW weight decay.
         warmup_steps: How many steps the rate climbs before the cosine decay.
         max_grad_norm: The norm every step's gradient is clipped to.
-        patch_scales: The patch scales a training batch is drawn at, one per batch.
+        patch_scales: The patch scales of each instrument, one drawn per batch for each.
         masking: Which patches are hidden.
         contrastive: Whether MIM aligns instruments across tiles, and over what.
         checkpoints: Where checkpoints are written, relative to the repository.
@@ -131,7 +131,7 @@ class TrainingConfig:
     weight_decay: float
     warmup_steps: int
     max_grad_norm: float
-    patch_scales: list[float]
+    patch_scales: dict[str, list[float]]
     masking: MaskingConfig
     contrastive: ContrastiveConfig
     checkpoints: str

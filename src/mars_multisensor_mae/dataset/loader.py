@@ -49,10 +49,10 @@ def read_tile_batch(
     budget: Mapping[str, int] | None,
     scale: float,
     seed: int | None,
-    patch_scales: Sequence[float] = (1.0,),
+    patch_scales: Mapping[str, Sequence[float]] | None = None,
     normalised: bool = True,
 ) -> tuple[dict[str, Tokens], list[str]]:
-    """Return one batch of tiles at one patch size, each cut to the budget.
+    """Return one batch of tiles, each instrument at one patch size, cut to the budget.
 
     Args:
         identities: The tiles of the batch.
@@ -63,7 +63,8 @@ def read_tile_batch(
             read it whole.
         scale: The most the budget is multiplied by, drawn once per batch from 1.
         seed: What fixes each tile's centre, or None to draw a new one each read.
-        patch_scales: What the patch sizes are multiplied by, one drawn per batch.
+        patch_scales: What each instrument's patch sizes are multiplied by, one drawn
+            per batch for each, or None to keep them.
         normalised: Whether the patches are normalised here, or left as stored.
 
     Returns:
@@ -73,7 +74,15 @@ def read_tile_batch(
     if budget is not None:
         factor = random.uniform(1.0, scale)
         budget = {name: round(count * factor) for name, count in budget.items()}
-    layout = layout.scaled(patch_scales[int(torch.randint(len(patch_scales), ()))])
+    if patch_scales is not None:
+        layout = layout.scaled(
+            {
+                name: scales[int(torch.randint(len(scales), ()))]
+                if len(scales) > 1
+                else scales[0]
+                for name, scales in patch_scales.items()
+            }
+        )
     by_tile, samples = build.read_observation_metadata(), []
     for identity in identities:
         draw = random.Random(random.random() if seed is None else f"{seed}/{identity}")
@@ -93,7 +102,7 @@ def tile_loader(
     workers: int,
     training: bool,
     drop_last: bool = False,
-    patch_scales: Sequence[float] = (1.0,),
+    patch_scales: Mapping[str, Sequence[float]] | None = None,
     normalised: bool = True,
     read_batch: Callable[..., tuple] | None = None,
 ) -> DataLoader:
@@ -111,7 +120,8 @@ def tile_loader(
         workers: How many processes read tiles beside the model.
         training: Whether the tiles are shuffled, scaled and cut anew every pass.
         drop_last: Whether a last batch short of batch_size is left out.
-        patch_scales: What a batch's patch sizes are multiplied by, one drawn each.
+        patch_scales: What each instrument's patch sizes are multiplied by, one drawn
+            per batch for each, or None to keep them.
         normalised: Whether the readers normalise the patches, or leave them stored.
         read_batch: What reads one batch from its tiles, the build, the layout and
             the budget, in place of one budget cut a tile, or None.

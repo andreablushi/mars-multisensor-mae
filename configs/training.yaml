@@ -10,8 +10,12 @@ warmup_steps: 3573
 # Norm every step's gradient is clipped to.
 max_grad_norm: 10.0
 
-# Patchsize multipliers, one drawn per batch for every instrument (FlexiViT).
-patch_scales: [0.5, 1.0, 2.0, 3.0]
+# Patchsize multipliers of each instrument, one drawn per batch for each (FlexiViT).
+patch_scales:
+  CTX: [0.5, 1.0, 2.0, 3.0]
+  CRISM: [1.0, 2.0, 3.0]
+  MOLA: [1.0, 2.0, 3.0]
+  SHARAD: [0.5, 1.0, 2.0, 3.0]
 
 
 # Patches hidden from each instrument's encoder, each drawn alone (CSMAE's random

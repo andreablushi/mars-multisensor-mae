@@ -5,11 +5,7 @@ build: evaluation
 batch_size: 1
 
 # Patch size the vector pass and RankMe read (FlexiViT).
-patchsize:
-  CTX: {ground: 16}
-  CRISM: {ground: 3}
-  MOLA: {ground: 2}
-  SHARAD: {ground: 2, delay: 64}
+patchsize: ${dataset.patchsize}
 
 # Neighbours the kNN vote reads.
 neighbours: 5
