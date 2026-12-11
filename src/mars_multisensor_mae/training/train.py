@@ -54,11 +54,11 @@ def train(
         training: The training tiles.
         validation: The validation tiles.
         layout: How each instrument is cut into patches, and the shape the model
-            reads one in.
+            reads one in, at which validation reads.
         dataset_config: Each tile's budget and its scale, and the seed fixing the
             masks, the order and the validation cuts.
-        training_config: The schedule, the optimizer, the masking and MIM, and how
-            the model is checkpointed and compiled.
+        training_config: The schedule, the optimizer, the patch scales, the masking
+            and MIM, and how the model is checkpointed and compiled.
         workers: How many processes read tiles beside the training.
         device: Where the model runs.
         run: The tracked run every metric is logged to.
@@ -98,9 +98,13 @@ def train(
             training_config.batch_size,
             workers,
             shuffled,
+            patch_scales=scales,
             normalised=False,
         )
-        for tiles, shuffled in ((training, True), (validation, False))
+        for tiles, shuffled, scales in (
+            (training, True, training_config.patch_scales),
+            (validation, False, (1.0,)),
+        )
     )
     num_steps = num_epochs * steps_per_epoch
     optimizer, scheduler = optimizer_and_schedule(model, training_config, num_steps)

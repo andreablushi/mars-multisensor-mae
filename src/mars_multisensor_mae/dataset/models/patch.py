@@ -134,6 +134,22 @@ class PatchLayout:
         }
         return PatchLayout({name: sizes[name] for name in shapes}, shapes, self.axes)
 
+    def scaled(self, scale: float) -> PatchLayout:
+        """Return the layout with every patch size multiplied by one scale.
+
+        Args:
+            scale: What every cut axis is multiplied by, rounded down to at least 1.
+
+        Returns:
+            layout: The layout at the scaled sizes.
+        """
+        return self.resized(
+            {
+                name: {holds: max(1, int(size * scale)) for holds, size in held.items()}
+                for name, held in self.sizes.items()
+            }
+        )
+
     def only(self, instruments: Iterable[str]) -> PatchLayout:
         """Return the layout of some of the instruments alone.
 

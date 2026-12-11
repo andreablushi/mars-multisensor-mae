@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from torch import Tensor, nn
 
+from mars_multisensor_mae.architecture.components.patch_embedding import (
+    PatchEmbedding,
+)
+
 
 class CluttergramEncoding(nn.Module):
     """Add each patch's cluttergram, mapped to the token width, to its token.
@@ -13,15 +17,15 @@ class CluttergramEncoding(nn.Module):
             an encoded model starts as one reading no cluttergram.
     """
 
-    def __init__(self, width: int, dim: int) -> None:
+    def __init__(self, shape: tuple[int, ...], dim: int) -> None:
         """Build the encoding for one token width.
 
         Args:
-            width: How many cluttergram values each patch carries.
+            shape: The patch shape the weights are stored at, the cluttergram's own.
             dim: The token width.
         """
         super().__init__()
-        self.project = nn.Linear(width, dim, bias=False)
+        self.project = PatchEmbedding(shape, dim, bias=False)
         nn.init.zeros_(self.project.weight)
 
     def forward(self, tokens: Tensor, cluttergram: Tensor) -> Tensor:
@@ -29,7 +33,7 @@ class CluttergramEncoding(nn.Module):
 
         Args:
             tokens: One token per patch. (B, K, D)
-            cluttergram: Each patch's cluttergram, flattened. (B, K, C)
+            cluttergram: Each patch's cluttergram, in the patch's shape. (B, K, *P)
 
         Returns:
             tokens: The same tokens, encoded. (B, K, D)

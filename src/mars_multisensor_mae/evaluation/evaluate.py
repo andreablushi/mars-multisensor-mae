@@ -49,8 +49,7 @@ def evaluate(
         build: The build the labelled tiles are read from.
         layout: How each instrument is cut into patches, and the shape the model
             reads one in.
-        evaluation_config: How many tiles one batch of the vector pass holds, and
-            how many neighbours the kNN vote reads.
+        evaluation_config: The vector pass batch, the patch size and the kNN neighbours.
         rank_build: The training build RankMe's tiles are read from.
         rank_tiles: The training tiles RankMe reads, as the source dataset in the
             paper.
@@ -64,6 +63,7 @@ def evaluate(
         run_name: What the run is called, which names its results and artifact.
     """
     by_tile = build.read_observation_metadata()
+    layout = layout.resized(evaluation_config.patchsize)
     loader = tile_loader(
         build,
         by_tile,

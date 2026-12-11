@@ -112,6 +112,7 @@ class TrainingConfig:
         weight_decay: The AdamW weight decay.
         warmup_steps: How many steps the rate climbs before the cosine decay.
         max_grad_norm: The norm every step's gradient is clipped to.
+        patch_scales: The patch scales a training batch is drawn at, one per batch.
         masking: Which patches are hidden.
         contrastive: Whether MIM aligns instruments across tiles, and over what.
         checkpoints: Where checkpoints are written, relative to the repository.
@@ -130,6 +131,7 @@ class TrainingConfig:
     weight_decay: float
     warmup_steps: int
     max_grad_norm: float
+    patch_scales: list[float]
     masking: MaskingConfig
     contrastive: ContrastiveConfig
     checkpoints: str
@@ -188,6 +190,7 @@ class EvaluationConfig:
         build: The build the labelled tiles are read from, published as
             <version>-dataset-<build>.
         batch_size: How many tiles one batch of the vector pass holds, each read whole.
+        patchsize: The patch size the vector pass and RankMe read.
         neighbours: How many neighbours the kNN vote reads.
         rank_tiles: How many training tiles RankMe reads, each cut to the budget.
         reconstruction: Which tiles are rebuilt and drawn, and what is ranged.
@@ -196,6 +199,7 @@ class EvaluationConfig:
 
     build: str
     batch_size: int
+    patchsize: dict[str, dict[str, int]]
     neighbours: int
     rank_tiles: int
     reconstruction: ReconstructionConfig

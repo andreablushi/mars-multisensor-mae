@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import math
-
 import torch
 from torch import Tensor, nn
 from torch.utils.checkpoint import checkpoint
@@ -13,6 +11,9 @@ from mars_multisensor_mae.architecture.components.acquisition_encoding import (
 )
 from mars_multisensor_mae.architecture.components.cluttergram_encoding import (
     CluttergramEncoding,
+)
+from mars_multisensor_mae.architecture.components.patch_embedding import (
+    PatchEmbedding,
 )
 from mars_multisensor_mae.architecture.components.transformer import Transformer
 from mars_multisensor_mae.architecture.models.tokens import Tokens
@@ -54,15 +55,13 @@ class Encoder(nn.Module):
         """
         super().__init__()
         # Map every sample of a patch into the token width
-        self.embed = nn.Linear(math.prod(shape), dim)
+        self.embed = PatchEmbedding(shape, dim)
         # One learned CLS token, started small as transformer embeddings are
         self.cls = nn.Parameter(torch.zeros(dim))  # (D)
         nn.init.normal_(self.cls, std=0.02)
         # The transformer the instrument's patch tokens attend over each other in
         self.blocks = Transformer(dim, heads, depth)
-        self.cluttergram = (
-            CluttergramEncoding(cluttergram, dim) if cluttergram else None
-        )
+        self.cluttergram = CluttergramEncoding(shape, dim) if cluttergram else None
         self.acquisition = AcquisitionEncoding(acquired, dim) if acquired else None
         self.checkpointed = True
 
@@ -79,10 +78,9 @@ class Encoder(nn.Module):
                 (B, 1 + K, D)
         """
         # One token per patch, from its measured samples and its condition
-        read = (patches.values * patches.measured).flatten(2)  # (B, K, prod P)
-        keys = self.embed(read)  # (B, K, D)
+        keys = self.embed(patches.values * patches.measured)  # (B, K, D)
         if self.cluttergram is not None:
-            keys = self.cluttergram(keys, patches.condition)
+            keys = self.cluttergram(keys, patches.condition.view(patches.values.shape))
         if self.acquisition is not None:
             keys = self.acquisition(keys, patches.acquisition)
         keys = torch.cat([self.cls.expand(len(keys), 1, -1), keys], 1)  # (B, 1 + K, D)
