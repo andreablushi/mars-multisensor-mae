@@ -1,11 +1,11 @@
-"""Evaluating the baselines in place of a logged model: run here, or with dh=true."""
+"""Evaluating the baselines in place of a logged model: run here, or with --dh."""
 
 from __future__ import annotations
 
 import os
 
 import hydra
-from dhub.submit import run_stage
+from dhub.submit import run_stage, stage_flags_parser, stripped_script_flags
 from digitalhub_runtime_python import handler
 from evaluate import evaluate_model
 from omegaconf import DictConfig
@@ -24,6 +24,21 @@ else:
 log = console_logger(__name__)
 
 STAGE = "baselines"
+
+
+PARSER = stage_flags_parser(
+    __doc__, "the group the baselines' runs sit in, each run <group>/<baseline>"
+)
+PARSER.add_argument(
+    "--reconstruction",
+    action="store_true",
+    help="rebuild and draw the tiles alone, for the baselines that can",
+)
+PARSER.add_argument(
+    "--baseline",
+    choices=list(BASELINES),
+    help="the one baseline, every one when not given",
+)
 
 
 @handler()
@@ -68,13 +83,14 @@ def run_baseline_evaluation(
     version_base="1.3",
 )
 def main(composed: DictConfig) -> None:
-    """Run the stage here or submit it, as the composed switches ask.
+    """Run the stage here or submit it, as its flags ask.
 
     Args:
-        composed: Every section and the script's switches, overrides applied.
+        composed: Every section, overrides applied, checked before the stage runs.
     """
-    run_stage(STAGE, run_baseline_evaluation, composed)
+    run_stage(STAGE, run_baseline_evaluation, FLAGS)
 
 
 if __name__ == "__main__":
+    FLAGS = stripped_script_flags(PARSER)
     main()

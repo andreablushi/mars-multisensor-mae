@@ -3,8 +3,3 @@ defaults:
   - /config
   - /stage
   - _self_
-
-# The logged model evaluated, <group>/<name>, naming its results and tracked run.
-run_name: ???
-# Whether only the tiles are rebuilt and drawn; every part when no part is asked.
-reconstruction: false

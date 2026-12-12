@@ -15,10 +15,10 @@ git config core.hooksPath .githooks            # ruff runs before a push
 ## Run here or on DigitalHub
 
 ```bash
-uv run python scripts/train.py run_name=<group>/<name> [key=value ...]             # here
-uv run python scripts/train.py run_name=<group>/<name> evaluate=true dh=true       # on DigitalHub
-uv run python scripts/evaluate.py run_name=<group>/<name> dh=true                  # evaluate a logged model
-uv run python scripts/evaluate.py run_name=<group>/<name> reconstruction=true dh=true   # one part alone
+uv run python scripts/train.py --run-name <group>/<name> [key=value ...]            # here
+uv run python scripts/train.py --run-name <group>/<name> --evaluate --dh           # on DigitalHub
+uv run python scripts/evaluate.py --run-name <group>/<name> --dh                   # evaluate a logged model
+uv run python scripts/evaluate.py --run-name <group>/<name> --reconstruction --dh  # one part alone
 ```
 
 - The run name names the W&B run and its model `model-<group>.<name>`; `evaluate_baselines.py` evaluates untrained weights and MOMO.
@@ -44,13 +44,13 @@ from DigitalHub sit in `$FAST/dataset/<build>`, one HDF5 file per tile.
 Then submit from the repo:
 
 ```bash
-scripts/leonardo/slurm/submit.sh train run_name=<group>/<name> [evaluate=true] [key=value ...]
-scripts/leonardo/slurm/submit.sh evaluate run_name=<group>/<name> [key=value ...]
+scripts/leonardo/slurm/submit.sh train --run-name <group>/<name> [--evaluate] [key=value ...]
+scripts/leonardo/slurm/submit.sh evaluate --run-name <group>/<name> [key=value ...]
 squeue --me                                    # the GPU job, then its W&B sync
 ```
 
 - Jobs run offline; the sync job uploads their runs to W&B once the GPU job succeeds.
-- A part asked alone (`reconstruction=true`) runs on DigitalHub only.
+- A part asked alone (`--reconstruction`) runs on DigitalHub only.
 - SLURM logs are in `$WORK/logs`.
 
 ## Requirements

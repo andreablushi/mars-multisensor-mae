@@ -3,8 +3,3 @@ defaults:
   - /config
   - /stage
   - _self_
-
-# What the run is called, <group>/<name>, naming its model, results and tracked run.
-run_name: ???
-# Whether the model is evaluated once trained.
-evaluate: false

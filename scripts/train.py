@@ -1,4 +1,4 @@
-"""Training one run: run here by default, or submitted with dh=true."""
+"""Training one run: run here by default, or submitted with --dh."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import os
 from dataclasses import asdict
 
 import hydra
-from dhub.submit import run_stage
+from dhub.submit import run_stage, stage_flags_parser, stripped_script_flags
 from digitalhub_runtime_python import handler
 from evaluate import run_evaluation
 from omegaconf import DictConfig
@@ -30,6 +30,14 @@ else:
     from dhub.submit import requested_read_workers
 
 log = console_logger(__name__)
+
+
+PARSER = stage_flags_parser(
+    __doc__, "what the run is called, <group>/<name>, naming its model and results"
+)
+PARSER.add_argument(
+    "--evaluate", action="store_true", help="evaluate the model once trained"
+)
 
 
 @handler()
@@ -90,13 +98,14 @@ def run_training(
 
 @hydra.main(config_path="../configs", config_name="scripts/train", version_base="1.3")
 def main(composed: DictConfig) -> None:
-    """Run the stage here or submit it, as the composed switches ask.
+    """Run the stage here or submit it, as its flags ask.
 
     Args:
-        composed: Every section and the script's switches, overrides applied.
+        composed: Every section, overrides applied, checked before the stage runs.
     """
-    run_stage(TRAINING, run_training, composed)
+    run_stage(TRAINING, run_training, FLAGS)
 
 
 if __name__ == "__main__":
+    FLAGS = stripped_script_flags(PARSER)
     main()

@@ -1,4 +1,4 @@
-"""Evaluating one logged model: run here by default, or submitted with dh=true."""
+"""Evaluating one logged model: run here by default, or submitted with --dh."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import asdict
 
 import hydra
 import torch
-from dhub.submit import run_stage
+from dhub.submit import run_stage, stage_flags_parser, stripped_script_flags
 from digitalhub_runtime_python import handler
 from omegaconf import DictConfig
 from utils.models import built_pretrained_model
@@ -45,6 +45,16 @@ else:
     from dhub.submit import requested_read_workers
 
 log = console_logger(__name__)
+
+
+PARSER = stage_flags_parser(
+    __doc__, "the logged model evaluated, <group>/<name>, naming its results"
+)
+PARSER.add_argument(
+    "--reconstruction",
+    action="store_true",
+    help="rebuild and draw the tiles alone; every part when not given",
+)
 
 
 @handler()
@@ -176,13 +186,14 @@ def evaluate_model(
     config_path="../configs", config_name="scripts/evaluate", version_base="1.3"
 )
 def main(composed: DictConfig) -> None:
-    """Run the stage here or submit it, as the composed switches ask.
+    """Run the stage here or submit it, as its flags ask.
 
     Args:
-        composed: Every section and the script's switches, overrides applied.
+        composed: Every section, overrides applied, checked before the stage runs.
     """
-    run_stage(EVALUATION, run_evaluation, composed)
+    run_stage(EVALUATION, run_evaluation, FLAGS)
 
 
 if __name__ == "__main__":
+    FLAGS = stripped_script_flags(PARSER)
     main()
